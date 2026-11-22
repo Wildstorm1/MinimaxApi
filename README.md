@@ -2,6 +2,12 @@
 
 MinimaxApi is a Rust project that implements an AWS Lambda function in Rust.
 
+## Quick Guide
+
+Run here to release: cargo lambda build --release --output-format zip
+That should create a target/lambda/minimax_api/bootstrap.zip which will be
+searched for by the CDK
+
 ## Prerequisites
 
 - [Rust](https://www.rust-lang.org/tools/install)
