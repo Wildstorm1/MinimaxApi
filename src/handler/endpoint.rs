@@ -5,8 +5,9 @@ use aws_lambda_events::encodings::{ Body };
 use aws_sdk_apigatewaymanagement::{ Client as ApiGwClient };
 use aws_sdk_apigatewaymanagement::config::{ Builder as ApiGwConfigBuilder, Region };
 use aws_sdk_apigatewaymanagement::primitives::Blob;
-
 use lambda_runtime::{ Error, LambdaEvent };
+use rand::distr::{ Alphanumeric, SampleString };
+use uuid::Uuid;
 
 pub async fn function_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
@@ -89,9 +90,13 @@ fn join(
 
     println!("Supplied body: {}", body);
 
+    let player_id = Uuid::new_v4();
+
     Ok(ApiGatewayProxyResponse {
         status_code: 200,
-        body: Some(Body::Text("{}".to_owned())),
+        body: Some(Body::Text(
+            format!("{{ player_id: {} }}", player_id).to_owned()
+        )),
         ..Default::default()
     })
 }
@@ -103,9 +108,13 @@ fn create(
 
     println!("Supplied body: {}", body);
 
+    let room_id = Alphanumeric.sample_string(&mut rand::rng(), 8);
+
     Ok(ApiGatewayProxyResponse {
         status_code: 200,
-        body: Some(Body::Text("{}".to_owned())),
+        body: Some(Body::Text(
+            format!("{{ room: {} }}", room_id).to_owned()
+        )),
         ..Default::default()
     })
 }
@@ -119,7 +128,6 @@ fn turn(
 
     Ok(ApiGatewayProxyResponse {
         status_code: 200,
-        body: Some(Body::Text("{}".to_owned())),
         ..Default::default()
     })
 }
