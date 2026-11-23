@@ -16,6 +16,8 @@ pub async fn function_handler(
     let route_key = ctx.route_key.as_deref().unwrap_or("$default");
     let connection_id = ctx.connection_id.unwrap_or_default();
 
+    println!("Client route_key: {}", route_key);
+
     match route_key {
         "$connect" => {
             println!("Client connected: {}", connection_id);
