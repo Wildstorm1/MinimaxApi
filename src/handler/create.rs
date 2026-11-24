@@ -23,13 +23,30 @@ pub fn create_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
 ) -> Result<ApiGatewayProxyResponse, Error> {
     let body = event.payload.body.unwrap_or("{}".to_owned());
-    let request: CreateGameRequest = serde_json::from_str(&body)?;
+
+    let request: CreateGameRequest = match serde_json::from_str(&body) {
+        Ok(request) => request,
+        Err(err) => {
+            println!("Json error: {:?}", err);
+
+            return Ok(ApiGatewayProxyResponse {
+                status_code: 400,
+                body: Some(Body::Text(
+                    format!("{{ success: false, error: 'could not parse json request' }}").to_owned()
+                )),
+                ..Default::default()
+            });
+        }
+    };
 
     println!("Parsed request: {:?}", request);
 
     if request.game_type != "hexagon" || request.game_type != "square" {
         return Ok(ApiGatewayProxyResponse {
             status_code: 422,
+            body: Some(Body::Text(
+                format!("{{ success: false, error: 'invalid game type' }}").to_owned()
+            )),
             ..Default::default()
         });
     }
@@ -37,6 +54,9 @@ pub fn create_handler(
     if request.size != "small" || request.size != "medium" || request.size != "large" {
         return Ok(ApiGatewayProxyResponse {
             status_code: 422,
+            body: Some(Body::Text(
+                format!("{{ success: false, error: 'invalid game size' }}").to_owned()
+            )),
             ..Default::default()
         });
     }
@@ -44,6 +64,9 @@ pub fn create_handler(
     if request.opponent != "human" || request.opponent != "ai" {
         return Ok(ApiGatewayProxyResponse {
             status_code: 422,
+            body: Some(Body::Text(
+                format!("{{ success: false, error: 'invalid game opponent' }}").to_owned()
+            )),
             ..Default::default()
         });
     }
@@ -53,7 +76,7 @@ pub fn create_handler(
     Ok(ApiGatewayProxyResponse {
         status_code: 200,
         body: Some(Body::Text(
-            format!("{{ room: {} }}", room_id).to_owned()
+            format!("{{ success: true, room: {} }}", room_id).to_owned()
         )),
         ..Default::default()
     })

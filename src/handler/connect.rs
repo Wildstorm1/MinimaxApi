@@ -5,9 +5,7 @@ use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
-struct ConnectRequest {
-    action: String,
-}
+struct ConnectRequest {}
 
 /*
  * Processes request to connect websocket
@@ -18,7 +16,18 @@ pub fn connect_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
 ) -> Result<ApiGatewayProxyResponse, Error> {
     let body = event.payload.body.unwrap_or("{}".to_owned());
-    let request: ConnectRequest = serde_json::from_str(&body)?;
+
+    let request: ConnectRequest = match serde_json::from_str(&body) {
+        Ok(request) => request,
+        Err(err) => {
+            println!("Json error: {:?}", err);
+
+            return Ok(ApiGatewayProxyResponse {
+                status_code: 400,
+                ..Default::default()
+            });
+        }
+    };
 
     println!("Parsed request: {:?}", request);
 

@@ -25,12 +25,29 @@ pub fn turn_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
 ) -> Result<ApiGatewayProxyResponse, Error> {
     let body = event.payload.body.unwrap_or("{}".to_owned());
-    let request: TurnGameRequest = serde_json::from_str(&body)?;
+
+    let request: TurnGameRequest = match serde_json::from_str(&body) {
+        Ok(request) => request,
+        Err(err) => {
+            println!("Json error: {:?}", err);
+
+            return Ok(ApiGatewayProxyResponse {
+                status_code: 400,
+                body: Some(Body::Text(
+                    format!("{{ success: false, error: 'could not parse json request' }}").to_owned()
+                )),
+                ..Default::default()
+            });
+        }
+    };
 
     println!("Parsed request: {:?}", request);
 
     Ok(ApiGatewayProxyResponse {
         status_code: 200,
+        body: Some(Body::Text(
+            format!("{{ success: true }}").to_owned()
+        )),
         ..Default::default()
     })
 }

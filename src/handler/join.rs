@@ -24,7 +24,21 @@ pub fn join_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
 ) -> Result<ApiGatewayProxyResponse, Error> {
     let body = event.payload.body.unwrap_or("{}".to_owned());
-    let request: JoinGameRequest = serde_json::from_str(&body)?;
+
+    let request: JoinGameRequest = match serde_json::from_str(&body) {
+        Ok(request) => request,
+        Err(err) => {
+            println!("Json error: {:?}", err);
+
+            return Ok(ApiGatewayProxyResponse {
+                status_code: 400,
+                body: Some(Body::Text(
+                    format!("{{ success: false, error: 'could not parse json request' }}").to_owned()
+                )),
+                ..Default::default()
+            });
+        }
+    };
 
     println!("Parsed request: {:?}", request);
 
@@ -33,7 +47,7 @@ pub fn join_handler(
     Ok(ApiGatewayProxyResponse {
         status_code: 200,
         body: Some(Body::Text(
-            format!("{{ player_id: {} }}", player_id).to_owned()
+            format!("{{ success: true, player_id: {} }}", player_id).to_owned()
         )),
         ..Default::default()
     })
