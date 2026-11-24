@@ -1378,6 +1378,7 @@ dependencies = [
  "aws_lambda_events",
  "lambda_runtime",
  "rand",
+ "serde",
  "serde_json",
  "tokio",
  "uuid",

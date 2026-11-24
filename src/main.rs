@@ -3,7 +3,7 @@
 pub mod handler;
 
 use lambda_runtime::{ run, service_fn, Error };
-use handler::endpoint::function_handler;
+use handler::function_handler;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
