@@ -5,7 +5,10 @@ use aws_lambda_events::encodings::{ Body };
 use aws_lambda_events::http::HeaderMap;
 use lambda_runtime::{ Error, LambdaEvent };
 use rand::distr::{ Alphanumeric, SampleString };
+use std::collections::HashMap;
+use std::sync::LazyLock;
 use serde::Deserialize;
+use super::super::game::board::{ GameType, Opponent, Size, Board };
 
 #[derive(Debug, Deserialize)]
 struct CreateGameRequest {
@@ -14,6 +17,28 @@ struct CreateGameRequest {
     opponent: String,
     size: String,
 }
+
+static VALID_SIZE_MAP: LazyLock<HashMap<&'static str, Size>> = LazyLock::new(|| {
+    HashMap::from([
+        ("small", Size::Small),
+        ("medium", Size::Medium),
+        ("large", Size::Large),
+    ])
+});
+
+static VALID_OPPONENT_MAP: LazyLock<HashMap<&'static str, Opponent>> = LazyLock::new(|| {
+    HashMap::from([
+        ("human", Opponent::Human),
+        ("ai", Opponent::AI),
+    ])
+});
+
+static VALID_TYPE_MAP: LazyLock<HashMap<&'static str, GameType>> = LazyLock::new(|| {
+    HashMap::from([
+        ("hexagon", GameType::Hexagon),
+        ("square", GameType::Square),
+    ])
+});
 
 /// Processes request to create websocket
 /// 
@@ -45,7 +70,15 @@ pub fn create_handler(
 
     println!("Parsed request: {:?}", request);
 
-    if request.game_type != "hexagon" || request.game_type != "square" {
+    let normalized_opponent = request.opponent.to_ascii_lowercase();
+    let normalized_game_type = request.game_type.to_ascii_lowercase();
+    let normalized_size = request.size.to_ascii_lowercase();
+
+    let opponent = VALID_OPPONENT_MAP.get(normalized_opponent.as_str());
+    let game_type = VALID_TYPE_MAP.get(normalized_game_type.as_str());
+    let size = VALID_SIZE_MAP.get(normalized_size.as_str());
+
+    if game_type.is_none() {
         return Ok(
             ApiGatewayProxyResponse::builder()
                 .status_code(422)
@@ -59,7 +92,7 @@ pub fn create_handler(
         );
     }
 
-    if request.size != "small" || request.size != "medium" || request.size != "large" {
+    if size.is_none() {
         return Ok(
             ApiGatewayProxyResponse::builder()
                 .status_code(422)
@@ -73,7 +106,7 @@ pub fn create_handler(
         );
     }
 
-    if request.opponent != "human" || request.opponent != "ai" {
+    if opponent.is_none() {
         return Ok(
             ApiGatewayProxyResponse::builder()
                 .status_code(422)
@@ -86,6 +119,12 @@ pub fn create_handler(
                 .build()
         );
     }
+
+    let board = Board::builder()
+        .game_type(*game_type.unwrap())
+        .opponent(*opponent.unwrap())
+        .size(*size.unwrap())
+        .build();
 
     let room_id = Alphanumeric.sample_string(&mut rand::rng(), 8);
 
