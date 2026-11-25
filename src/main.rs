@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
 pub mod handler;
+pub mod game;
 
 use lambda_runtime::{ run, service_fn, Error };
 use handler::function_handler;
