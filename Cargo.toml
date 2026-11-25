@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 lambda_runtime = "0.13"
-aws_lambda_events = { version = "0.15", default-features = false, features = ["apigw"] }
+aws_lambda_events = { version = "1.2.1", default-features = false, features = ["apigw", "builders"] }
 aws-config = { version = "1", features = ["behavior-version-latest"] }
 aws-sdk-apigatewaymanagement = "1"
 tokio = { version = "1", features = ["macros"] }

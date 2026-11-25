@@ -2,6 +2,7 @@
 
 mod endpoint;
 mod disconnect;
+mod testing;
 mod connect;
 mod default;
 mod create;
