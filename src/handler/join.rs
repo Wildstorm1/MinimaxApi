@@ -61,6 +61,37 @@ pub fn join_handler(
     )
 }
 
+#[cfg(test)]
+mod tests {
+    use super::super::testing::create_mock_request;
+    use super::*;
+
+    #[test]
+    fn join_handler_invalid_json() {
+        let event = create_mock_request(
+            "join".to_owned(),
+            format!(r#"{{ "action": "join" }}"#).to_owned()
+        );
+
+        let response = join_handler(event);
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 400);
+        assert!(response.body.is_some());
+
+        match response.body.unwrap() {
+            Body::Text(text) => {
+                assert!(text.contains(r#""error":"#));
+                assert!(text.contains(r#""success": false"#));
+            },
+            _ => assert!(false)
+        }
+    }
+}
+
 /*
 if let (Some(domain), Some(stage)) = (ctx.domain_name, ctx.stage) {
     let endpoint_url = format!("https://{}/{}", domain, stage);

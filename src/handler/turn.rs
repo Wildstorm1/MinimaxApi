@@ -59,3 +59,34 @@ pub fn turn_handler(
             .build()
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::testing::create_mock_request;
+    use super::*;
+
+    #[test]
+    fn turn_handler_invalid_json() {
+        let event = create_mock_request(
+            "turn".to_owned(),
+            format!(r#"{{ "action": "turn" }}"#).to_owned()
+        );
+
+        let response = turn_handler(event);
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 400);
+        assert!(response.body.is_some());
+
+        match response.body.unwrap() {
+            Body::Text(text) => {
+                assert!(text.contains(r#""error":"#));
+                assert!(text.contains(r#""success": false"#));
+            },
+            _ => assert!(false)
+        }
+    }
+}

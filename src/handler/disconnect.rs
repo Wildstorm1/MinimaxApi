@@ -44,3 +44,43 @@ pub fn disconnect_handler(
             .build()
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::testing::create_mock_request;
+    use super::*;
+
+    #[test]
+    fn disconnect_handler_invalid_json() {
+        let event = create_mock_request(
+            "$disconnect".to_owned(),
+            format!(r#"{{ "action": "$disconnect", }}"#).to_owned()
+        );
+
+        let response = disconnect_handler(event);
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 400);
+        assert!(response.body.is_none());
+    }
+
+    #[test]
+    fn disconnect_handler_returns_success() {
+        let event = create_mock_request(
+            "$disconnect".to_owned(),
+            format!(r#"{{ }}"#).to_owned()
+        );
+
+        let response = disconnect_handler(event);
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 200);
+        assert!(response.body.is_none());
+    }
+}

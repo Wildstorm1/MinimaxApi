@@ -122,5 +122,13 @@ mod tests {
 
         assert_eq!(response.status_code, 400);
         assert!(response.body.is_some());
+
+        match response.body.unwrap() {
+            Body::Text(text) => {
+                assert!(text.contains(r#""error":"#));
+                assert!(text.contains(r#""success": false"#));
+            },
+            _ => assert!(false)
+        }
     }
 }

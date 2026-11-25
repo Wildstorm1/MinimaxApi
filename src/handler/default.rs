@@ -25,3 +25,26 @@ pub fn default_handler(
             .build()
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::testing::create_mock_request;
+    use super::*;
+
+    #[test]
+    fn default_handler_returns_success() {
+        let event = create_mock_request(
+            "$default".to_owned(),
+            format!(r#"{{ }}"#).to_owned()
+        );
+
+        let response = default_handler(event);
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 200);
+        assert!(response.body.is_none());
+    }
+}
