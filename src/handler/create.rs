@@ -42,7 +42,7 @@ static VALID_TYPE_MAP: LazyLock<HashMap<&'static str, GameType>> = LazyLock::new
 
 /// Processes request to create websocket
 /// 
-/// @param event - the lambda event received from api gateway
+/// @param event - the lambda event received from api gateway\
 /// @return an immediate response to api-gateway
 pub fn create_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,

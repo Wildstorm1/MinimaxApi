@@ -9,12 +9,11 @@ use super::create::create_handler;
 use super::join::join_handler;
 use super::turn::turn_handler;
 
-/*
- * Routes incomming lambda request to the proper event handler for
- * its websocket route
- * @param event - the lambda event received from api gateway
- * @return an immediate response to api-gateway
- */
+/// Routes incomming lambda request to the proper event handler for
+/// its websocket route
+/// 
+/// @param event - the lambda event received from api gateway\
+/// @return an immediate response to api-gateway
 pub async fn function_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
 ) -> Result<ApiGatewayProxyResponse, Error> {

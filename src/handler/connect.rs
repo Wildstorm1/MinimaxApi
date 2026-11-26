@@ -10,7 +10,7 @@ struct ConnectRequest {}
 
 /// Processes request to connect websocket
 /// 
-/// @param event - the lambda event received from api gateway
+/// @param event - the lambda event received from api gateway\
 /// @return an immediate response to api-gateway
 pub fn connect_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,

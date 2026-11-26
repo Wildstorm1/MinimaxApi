@@ -6,7 +6,7 @@ use lambda_runtime::{ Error, LambdaEvent };
 
 /// Processes request to default websocket
 /// 
-/// @param event - the lambda event received from api gateway
+/// @param event - the lambda event received from api gateway\
 /// @return an immediate response to api-gateway
 pub fn default_handler(
     event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,

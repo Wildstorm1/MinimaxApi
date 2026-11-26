@@ -4,7 +4,9 @@ use serde::{ Serialize, Deserialize };
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use std::marker::PhantomData;
+use super::generation::{ exclusive_square_painter, exclusive_hexagon_painter };
 use super::coordinate::Coordinate;
+use super::cell::Cell;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Board {
@@ -12,7 +14,7 @@ pub struct Board {
     colors: u8,
     rows: u8,
     columns: u8,
-    data: Vec<u8>,
+    data: Vec<Cell>,
 }
 
 impl Board {
@@ -30,11 +32,11 @@ impl Board {
 
     /// Sets the cell at index i to value
     /// 
-    /// @param i - the index whose cell to set
-    /// @param value - the value to set the cell to
+    /// @param i - the index whose cell to set\
+    /// @param value - the value to set the cell to\
     /// @panics if i is outside the size of the board
     #[inline]
-    pub fn set_cell_by_index(&mut self, i: u16, value: u8) {
+    pub fn set_cell_by_index(&mut self, i: u16, value: Cell) {
         if i as usize >= self.data.len() {
             panic!("index out of range of board");
         }
@@ -44,11 +46,11 @@ impl Board {
 
     /// Sets the cell at the given coordinate
     /// 
-    /// @param coord - the coordinate whose cell to set
-    /// @param value - the value to set the cell to
+    /// @param coord - the coordinate whose cell to set\
+    /// @param value - the value to set the cell to\
     /// @panics if coord is outside the size of the board
     #[inline]
-    pub fn set_cell_by_coordinate(&mut self, coord: Coordinate, value: u8) {
+    pub fn set_cell_by_coordinate(&mut self, coord: Coordinate, value: Cell) {
         let i = coord.to_index(self.columns);
 
         if i >= self.data.len() {
@@ -56,6 +58,34 @@ impl Board {
         }
 
         self.data[i] = value;
+    }
+
+    /// Gets the cell at index i to value
+    /// 
+    /// @param i - the index whose cell to get\
+    /// @panics if i is outside the size of the board
+    #[inline]
+    pub fn get_cell_by_index(&mut self, i: u16) -> Cell {
+        if i as usize >= self.data.len() {
+            panic!("index out of range of board");
+        }
+
+        self.data[i as usize]
+    }
+
+    /// Gets the cell at the given coordinate
+    /// 
+    /// @param coord - the coordinate whose cell to get\
+    /// @panics if coord is outside the size of the board
+    #[inline]
+    pub fn get_cell_by_coordinate(&mut self, coord: Coordinate) -> Cell {
+        let i = coord.to_index(self.columns);
+
+        if i >= self.data.len() {
+            panic!("coordinate out of range of board");
+        }
+
+        self.data[i]
     }
 
     /// @return a new board builder
@@ -123,7 +153,7 @@ impl BoardBuilder<Unset, Unset, Unset> {
 impl <O, S> BoardBuilder<Unset, O, S> {
     /// Sets the game type
     /// 
-    /// @param game_type - the game type to set
+    /// @param game_type - the game type to set\
     /// @return the builder to allow chaining
     pub fn game_type(self, game_type: GameType) -> BoardBuilder<Set, O, S> {
         BoardBuilder {
@@ -138,9 +168,8 @@ impl <O, S> BoardBuilder<Unset, O, S> {
 impl <T, S> BoardBuilder<T, Unset, S> {
     /// Sets the opponent
     /// 
-    /// @param opponent - the opponent to set
+    /// @param opponent - the opponent to set\
     /// @return the builder to allow chaining
-    /// @panics if opponent is not 'human' or 'ai'
     pub fn opponent(self, opponent: Opponent) -> BoardBuilder<T, Set, S> {
         BoardBuilder {
             game_type: self.game_type,
@@ -154,9 +183,8 @@ impl <T, S> BoardBuilder<T, Unset, S> {
 impl <T, O> BoardBuilder<T, O, Unset> {
     /// Sets the size
     /// 
-    /// @param size - the size to set
+    /// @param size - the size to set\
     /// @return the builder to allow chaining
-    /// @panics if size is not 'small', 'medium' or 'large'
     pub fn size(self, size: Size) -> BoardBuilder<T, O, Set> {
         BoardBuilder {
             game_type: self.game_type,
@@ -176,12 +204,17 @@ impl BoardBuilder<Set, Set, Set> {
         let (rows, columns) = SIZE_CONFIGS.get(&self.size.unwrap()).unwrap();
         let colors = COLOR_CONFIGS.get(&game_type).unwrap();
 
+        let data = match game_type {
+            GameType::Square => exclusive_square_painter(*rows, *columns, *colors),
+            GameType::Hexagon => exclusive_hexagon_painter(*rows, *columns, *colors)
+        };
+
         Board {
             shape: game_type,
             colors: *colors,
             columns: *columns,
             rows: *rows,
-            data: vec![]
+            data: data
         }
     }
 }

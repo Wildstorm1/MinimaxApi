@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 /// Creates a basic lambda request to use to test endpoint handlers
 /// 
-/// @param route_key - websocket route to put into the request
+/// @param route_key - websocket route to put into the request\
 /// @param body - the json body string to put into the request
 pub fn create_mock_request(
     route_key: String,

@@ -20,8 +20,8 @@ const HEXAGON_NEIGHBORS: [[(i8, i8); 6]; 2] = [
 impl Coordinate {
     /// Creates a new coordinate from x,y componenets
     /// 
-    /// @param x - the x component of the coordinate
-    /// @param y - the y component of the coordinate
+    /// @param x - the x component of the coordinate\
+    /// @param y - the y component of the coordinate\
     /// @return the new
     pub fn new(x: u8, y: u8) -> Self {
         Self {
@@ -32,8 +32,8 @@ impl Coordinate {
 
     /// Converts the coordinate to an index on a board of the given size
     /// 
-    /// @param columns - the number of columns on the board to index
-    /// @return the equivalent index for the given coordinate
+    /// @param columns - the number of columns on the board to index\
+    /// @return the equivalent index for the given coordinate\
     /// @panics if columns is 0 or if x >= columns
     pub fn to_index(&self, columns: u8) -> usize {
         if columns == 0 {
@@ -54,9 +54,9 @@ impl Coordinate {
     /// Incorrect Example:
     /// i - 65279, columns: 3 -> the y component will be larger than u8::MAX
     /// 
-    /// @param i - the index to convert to a coordinate
-    /// @param columns - the number of columns on the board to index
-    /// @return the equivalent coordinate for the given index
+    /// @param i - the index to convert to a coordinate\
+    /// @param columns - the number of columns on the board to index\
+    /// @return the equivalent coordinate for the given index\
     /// @panics if columns is 0
     pub fn from_index(i: u16, columns: u8) -> Self {
         if columns == 0 {
