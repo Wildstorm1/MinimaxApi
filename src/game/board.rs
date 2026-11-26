@@ -154,7 +154,8 @@ impl <O, S> BoardBuilder<Unset, O, S> {
     /// Sets the game type
     /// 
     /// @param game_type - the game type to set\
-    /// @return the builder to allow chaining
+    /// @return the builder to allow chaining\
+    /// @required
     pub fn game_type(self, game_type: GameType) -> BoardBuilder<Set, O, S> {
         BoardBuilder {
             game_type: Some(game_type),
@@ -169,7 +170,8 @@ impl <T, S> BoardBuilder<T, Unset, S> {
     /// Sets the opponent
     /// 
     /// @param opponent - the opponent to set\
-    /// @return the builder to allow chaining
+    /// @return the builder to allow chaining\
+    /// @required
     pub fn opponent(self, opponent: Opponent) -> BoardBuilder<T, Set, S> {
         BoardBuilder {
             game_type: self.game_type,
@@ -184,7 +186,8 @@ impl <T, O> BoardBuilder<T, O, Unset> {
     /// Sets the size
     /// 
     /// @param size - the size to set\
-    /// @return the builder to allow chaining
+    /// @return the builder to allow chaining\
+    /// @required
     pub fn size(self, size: Size) -> BoardBuilder<T, O, Set> {
         BoardBuilder {
             game_type: self.game_type,
@@ -216,5 +219,72 @@ impl BoardBuilder<Set, Set, Set> {
             rows: *rows,
             data: data
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn board_builder_builds() {
+        let board = Board::builder()
+            .game_type(GameType::Square)
+            .opponent(Opponent::AI)
+            .size(Size::Small)
+            .build();
+
+        assert!(board.get_rows() > 0);
+        assert!(board.get_columns() > 0);
+    }
+
+    #[test]
+    fn board_set_cell_by_index_square() {
+        let mut board = Board::builder()
+            .game_type(GameType::Square)
+            .opponent(Opponent::AI)
+            .size(Size::Small)
+            .build();
+
+        board.set_cell_by_index(0, 0xFF);
+        assert_eq!(board.get_cell_by_index(0), 0xFF);
+    }
+
+    #[test]
+    fn board_set_cell_by_coordinate_square() {
+        let mut board = Board::builder()
+            .game_type(GameType::Square)
+            .opponent(Opponent::AI)
+            .size(Size::Small)
+            .build();
+
+        let coord = Coordinate::new(0, 0);
+        board.set_cell_by_coordinate(coord, 0xFF);
+        assert_eq!(board.get_cell_by_coordinate(coord), 0xFF);
+    }
+
+    #[test]
+    fn board_set_cell_by_index_hexagon() {
+        let mut board = Board::builder()
+            .game_type(GameType::Hexagon)
+            .opponent(Opponent::AI)
+            .size(Size::Small)
+            .build();
+
+        board.set_cell_by_index(0, 0xFF);
+        assert_eq!(board.get_cell_by_index(0), 0xFF);
+    }
+
+    #[test]
+    fn board_set_cell_by_coordinate_hexagon() {
+        let mut board = Board::builder()
+            .game_type(GameType::Hexagon)
+            .opponent(Opponent::AI)
+            .size(Size::Small)
+            .build();
+
+        let coord = Coordinate::new(0, 0);
+        board.set_cell_by_coordinate(coord, 0xFF);
+        assert_eq!(board.get_cell_by_coordinate(coord), 0xFF);
     }
 }

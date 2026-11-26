@@ -29,14 +29,14 @@ fn exclusive_painter(
     let mut color_list = vec![];
     let mut exclude = HashSet::new();
 
-    for x in 0..rows {
-        for y in 0..columns {
+    for x in 0..columns {
+        for y in 0..rows {
             let coord = Coordinate::new(x, y);
             exclude.clear();
             color_list.clear();
 
             for neighbor in neighbors(&coord) {
-                if neighbor.x() < rows && neighbor.y() < columns {
+                if neighbor.x() < columns && neighbor.y() < rows {
                     exclude.insert(data[neighbor.to_index(columns)]);
                 }
             }
