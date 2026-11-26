@@ -150,6 +150,29 @@ mod tests {
     }
 
     #[test]
+    fn exclusive_square_painter_is_exclusive() {
+        let rows = 25;
+        let columns = 25;
+        let data = exclusive_square_painter(rows, columns, MIN_EXCLUSIVE_SQUARE_BOARD_COLORS);
+
+        for x in 0..rows {
+            for y in 0..columns {
+                let coord = Coordinate::new(x, y);
+                let cell_color = data[coord.to_index(columns)];
+
+                for neighbor in coord.get_square_neighbors() {
+                    if neighbor.x() >= rows || neighbor.y() >= columns {
+                        continue;
+                    }
+
+                    let neighbor_color = data[neighbor.to_index(columns)];
+                    assert_ne!(cell_color, neighbor_color);
+                }
+            }
+        }
+    }
+
+    #[test]
     #[should_panic(expected = "Invalid board size")]
     fn exclusive_hexagon_painter_zero_rows() {
         exclusive_hexagon_painter(0, 10, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
@@ -183,5 +206,28 @@ mod tests {
 
         let data = exclusive_hexagon_painter(3, 3, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
         assert_eq!(data.len(), 9);
+    }
+
+    #[test]
+    fn exclusive_hexagon_painter_is_exclusive() {
+        let rows = 25;
+        let columns = 25;
+        let data = exclusive_hexagon_painter(rows, columns, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
+
+        for x in 0..rows {
+            for y in 0..columns {
+                let coord = Coordinate::new(x, y);
+                let cell_color = data[coord.to_index(columns)];
+
+                for neighbor in coord.get_hexagon_neighbors() {
+                    if neighbor.x() >= rows || neighbor.y() >= columns {
+                        continue;
+                    }
+
+                    let neighbor_color = data[neighbor.to_index(columns)];
+                    assert_ne!(cell_color, neighbor_color);
+                }
+            }
+        }
     }
 }
