@@ -12,11 +12,11 @@ use uuid::Uuid;
 use super::super::database::dbtrait::{ Database };
 use super::route::Route;
 
-pub struct JoinRoute<'a, D: Database> {
+pub struct JoinRoute<'a, D: Database + Sync> {
     database: &'a D,
 }
 
-impl <'a, D: Database> JoinRoute<'a, D> {
+impl <'a, D: Database + Sync> JoinRoute<'a, D> {
     /// Creates a new join route
     /// 
     /// @param database - the database to store and load matches from
@@ -33,7 +33,7 @@ struct JoinGameRequest {
     room: String,
 }
 
-impl <'a, D: Database> Route for JoinRoute<'a, D> {
+impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
     /// Processes request to join websocket
     /// 
     /// @param event - the lambda event received from api gateway\

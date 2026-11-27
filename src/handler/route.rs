@@ -2,14 +2,15 @@
 
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
 use lambda_runtime::{ Error, LambdaEvent };
+use std::future::Future;
 
 /// Interface over a handler that processes requests
 pub trait Route {
     /// Handles the lambda request
     /// 
     /// @param event - the lambda event to handle
-    async fn handle_request(
+    fn handle_request(
         &self,
         event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
-    ) -> Result<ApiGatewayProxyResponse, Error>;
+    ) -> impl Future<Output = Result<ApiGatewayProxyResponse, Error>> + Send;
 }

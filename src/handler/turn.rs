@@ -11,11 +11,11 @@ use serde::Deserialize;
 use super::super::database::dbtrait::{ Database };
 use super::route::Route;
 
-pub struct TurnRoute<'a, D: Database> {
+pub struct TurnRoute<'a, D: Database + Sync> {
     database: &'a D,
 }
 
-impl <'a, D: Database> TurnRoute<'a, D> {
+impl <'a, D: Database + Sync> TurnRoute<'a, D> {
     /// Creates a new turn route
     /// 
     /// @param database - the database to store and load matches from
@@ -34,7 +34,7 @@ struct TurnGameRequest {
     color: u8,
 }
 
-impl <'a, D: Database> Route for TurnRoute<'a, D> {
+impl <'a, D: Database + Sync> Route for TurnRoute<'a, D> {
     /// Processes request to turn websocket
     /// 
     /// @param event - the lambda event received from api gateway\

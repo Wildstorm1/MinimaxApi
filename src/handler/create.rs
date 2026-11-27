@@ -14,11 +14,11 @@ use super::super::game::state::{ GameState };
 use super::super::game::board::{ GameType, Opponent, Size, Board };
 use super::route::Route;
 
-pub struct CreateRoute<'a, D: Database> {
+pub struct CreateRoute<'a, D: Database + Sync> {
     database: &'a D,
 }
 
-impl <'a, D: Database> CreateRoute<'a, D> {
+impl <'a, D: Database + Sync> CreateRoute<'a, D> {
     /// Creates a new create route
     /// 
     /// @param database - the database to store and load matches from
@@ -59,7 +59,7 @@ static VALID_TYPE_MAP: LazyLock<HashMap<&'static str, GameType>> = LazyLock::new
     ])
 });
 
-impl <'a, D: Database> Route for CreateRoute<'a, D> {
+impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
     /// Processes request to create websocket
     /// 
     /// @param event - the lambda event received from api gateway\

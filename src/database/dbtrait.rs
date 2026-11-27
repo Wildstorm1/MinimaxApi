@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
 use serde::{ Serialize, Deserialize };
+use std::future::Future;
 use super::super::game::state::GameState;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -42,11 +43,11 @@ pub trait Database {
     /// 
     /// @param request - the request to store a record in the db
     /// @return the result of storing a record in the db
-    async fn store(&self, request: StoreRequest) -> StoreResponse;
+    fn store(&self, request: StoreRequest) -> impl Future<Output = StoreResponse> + Send;
 
     /// Fetches the record under 'room_id'
     /// 
     /// @param request - the request to get a record from the db
     /// @return the result of getting a record from the db
-    async fn get(&self, request: GetRequest) -> GetResponse;
+    fn get(&self, request: GetRequest) -> impl Future<Output = GetResponse> + Send;
 }

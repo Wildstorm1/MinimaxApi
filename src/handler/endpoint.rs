@@ -11,11 +11,11 @@ use super::turn::TurnRoute;
 use super::super::database::dbtrait::{ Database };
 use super::route::Route;
 
-pub struct EndpointRouter<D: Database> {
+pub struct EndpointRouter<D: Database + Sync> {
     database: D,
 }
 
-impl <D: Database> EndpointRouter<D> {
+impl <D: Database + Sync> EndpointRouter<D> {
     /// Creates a new endpoint router
     /// 
     /// @param database - the database to store and load matches from
@@ -26,7 +26,7 @@ impl <D: Database> EndpointRouter<D> {
     }
 }
 
-impl <D: Database> Route for EndpointRouter<D> {
+impl <D: Database + Sync> Route for EndpointRouter<D> {
     /// Routes incomming lambda request to the proper event handler for
     /// its websocket route
     /// 
