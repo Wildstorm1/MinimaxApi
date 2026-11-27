@@ -8,6 +8,23 @@ use aws_sdk_apigatewaymanagement::config::{ Builder as ApiGwConfigBuilder, Regio
 use aws_sdk_apigatewaymanagement::primitives::Blob;
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
+use super::super::database::dbtrait::{ Database };
+use super::route::Route;
+
+pub struct TurnRoute<'a, D: Database> {
+    database: &'a D,
+}
+
+impl <'a, D: Database> TurnRoute<'a, D> {
+    /// Creates a new turn route
+    /// 
+    /// @param database - the database to store and load matches from
+    pub fn new(database: &'a D) -> Self {
+        Self {
+            database: database
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct TurnGameRequest {
@@ -17,62 +34,68 @@ struct TurnGameRequest {
     color: u8,
 }
 
-/// Processes request to turn websocket
-/// 
-/// @param event - the lambda event received from api gateway\
-/// @return an immediate response to api-gateway
-pub fn turn_handler(
-    event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
-) -> Result<ApiGatewayProxyResponse, Error> {
-    let body = event.payload.body.unwrap_or("{}".to_owned());
+impl <'a, D: Database> Route for TurnRoute<'a, D> {
+    /// Processes request to turn websocket
+    /// 
+    /// @param event - the lambda event received from api gateway\
+    /// @return an immediate response to api-gateway
+    async fn handle_request(
+        &self,
+        event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
+    ) -> Result<ApiGatewayProxyResponse, Error> {
+        let body = event.payload.body.unwrap_or("{}".to_owned());
 
-    let request: TurnGameRequest = match serde_json::from_str(&body) {
-        Ok(request) => request,
-        Err(err) => {
-            println!("Json error: {:?}", err);
+        let request: TurnGameRequest = match serde_json::from_str(&body) {
+            Ok(request) => request,
+            Err(err) => {
+                println!("Json error: {:?}", err);
 
-            return Ok(
-                ApiGatewayProxyResponse::builder()
-                    .status_code(400)
-                    .headers(HeaderMap::new())
-                    .multi_value_headers(HeaderMap::new())
-                    .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "could not parse json request" }}"#).to_owned()
-                    ))
-                    .is_base64_encoded(false)
-                    .build()
-            );
-        }
-    };
+                return Ok(
+                    ApiGatewayProxyResponse::builder()
+                        .status_code(400)
+                        .headers(HeaderMap::new())
+                        .multi_value_headers(HeaderMap::new())
+                        .body(Body::Text(
+                            format!(r#"{{ "success": false, "error": "could not parse json request" }}"#).to_owned()
+                        ))
+                        .is_base64_encoded(false)
+                        .build()
+                );
+            }
+        };
 
-    println!("Parsed request: {:?}", request);
+        println!("Parsed request: {:?}", request);
 
-    Ok(
-        ApiGatewayProxyResponse::builder()
-            .status_code(200)
-            .headers(HeaderMap::new())
-            .multi_value_headers(HeaderMap::new())
-            .body(Body::Text(
-                format!(r#"{{ "success": true }}"#).to_owned()
-            ))
-            .is_base64_encoded(false)
-            .build()
-    )
+        Ok(
+            ApiGatewayProxyResponse::builder()
+                .status_code(200)
+                .headers(HeaderMap::new())
+                .multi_value_headers(HeaderMap::new())
+                .body(Body::Text(
+                    format!(r#"{{ "success": true }}"#).to_owned()
+                ))
+                .is_base64_encoded(false)
+                .build()
+        )
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::database::mock::MockDatabase;
     use super::super::testing::create_mock_request;
     use super::*;
 
-    #[test]
-    fn turn_handler_invalid_json() {
+    #[tokio::test]
+    async fn turn_handler_invalid_json() {
         let event = create_mock_request(
             "turn".to_owned(),
             format!(r#"{{ "action": "turn" }}"#).to_owned()
         );
 
-        let response = turn_handler(event);
+        let mock_database = MockDatabase::new();
+        let route = TurnRoute::new(&mock_database);
+        let response = route.handle_request(event).await;
 
         assert!(response.is_ok());
 

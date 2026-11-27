@@ -2,6 +2,7 @@
 
 mod endpoint;
 mod disconnect;
+mod route;
 mod testing;
 mod connect;
 mod default;
@@ -9,4 +10,5 @@ mod create;
 mod join;
 mod turn;
 
-pub use endpoint::function_handler;
+pub use endpoint::EndpointRouter;
+pub use route::Route;

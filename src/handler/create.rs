@@ -8,7 +8,24 @@ use rand::distr::{ Alphanumeric, SampleString };
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use serde::Deserialize;
+use super::super::database::dbtrait::{ Database };
 use super::super::game::board::{ GameType, Opponent, Size, Board };
+use super::route::Route;
+
+pub struct CreateRoute<'a, D: Database> {
+    database: &'a D,
+}
+
+impl <'a, D: Database> CreateRoute<'a, D> {
+    /// Creates a new create route
+    /// 
+    /// @param database - the database to store and load matches from
+    pub fn new(database: &'a D) -> Self {
+        Self {
+            database: database
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct CreateGameRequest {
@@ -40,120 +57,126 @@ static VALID_TYPE_MAP: LazyLock<HashMap<&'static str, GameType>> = LazyLock::new
     ])
 });
 
-/// Processes request to create websocket
-/// 
-/// @param event - the lambda event received from api gateway\
-/// @return an immediate response to api-gateway
-pub fn create_handler(
-    event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
-) -> Result<ApiGatewayProxyResponse, Error> {
-    let body = event.payload.body.unwrap_or("{}".to_owned());
+impl <'a, D: Database> Route for CreateRoute<'a, D> {
+    /// Processes request to create websocket
+    /// 
+    /// @param event - the lambda event received from api gateway\
+    /// @return an immediate response to api-gateway
+    async fn handle_request(
+        &self,
+        event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
+    ) -> Result<ApiGatewayProxyResponse, Error> {
+        let body = event.payload.body.unwrap_or("{}".to_owned());
 
-    let request: CreateGameRequest = match serde_json::from_str(&body) {
-        Ok(request) => request,
-        Err(err) => {
-            println!("Json error: {:?}", err);
+        let request: CreateGameRequest = match serde_json::from_str(&body) {
+            Ok(request) => request,
+            Err(err) => {
+                println!("Json error: {:?}", err);
 
+                return Ok(
+                    ApiGatewayProxyResponse::builder()
+                        .status_code(400)
+                        .headers(HeaderMap::new())
+                        .multi_value_headers(HeaderMap::new())
+                        .body(Body::Text(
+                            format!(r#"{{ "success": false, "error": "could not parse json request" }}"#).to_owned()
+                        ))
+                        .is_base64_encoded(false)
+                        .build()
+                );
+            }
+        };
+
+        println!("Parsed request: {:?}", request);
+
+        let normalized_opponent = request.opponent.to_ascii_lowercase();
+        let normalized_game_type = request.game_type.to_ascii_lowercase();
+        let normalized_size = request.size.to_ascii_lowercase();
+
+        let opponent = VALID_OPPONENT_MAP.get(normalized_opponent.as_str());
+        let game_type = VALID_TYPE_MAP.get(normalized_game_type.as_str());
+        let size = VALID_SIZE_MAP.get(normalized_size.as_str());
+
+        if game_type.is_none() {
             return Ok(
                 ApiGatewayProxyResponse::builder()
-                    .status_code(400)
+                    .status_code(422)
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "could not parse json request" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "invalid game type" }}"#).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
             );
         }
-    };
 
-    println!("Parsed request: {:?}", request);
+        if size.is_none() {
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(422)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "invalid game size" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
 
-    let normalized_opponent = request.opponent.to_ascii_lowercase();
-    let normalized_game_type = request.game_type.to_ascii_lowercase();
-    let normalized_size = request.size.to_ascii_lowercase();
+        if opponent.is_none() {
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(422)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "invalid game opponent" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
 
-    let opponent = VALID_OPPONENT_MAP.get(normalized_opponent.as_str());
-    let game_type = VALID_TYPE_MAP.get(normalized_game_type.as_str());
-    let size = VALID_SIZE_MAP.get(normalized_size.as_str());
+        let board = Board::builder()
+            .game_type(*game_type.unwrap())
+            .opponent(*opponent.unwrap())
+            .size(*size.unwrap())
+            .build();
 
-    if game_type.is_none() {
-        return Ok(
+        let room_id = Alphanumeric.sample_string(&mut rand::rng(), 8);
+
+        Ok(
             ApiGatewayProxyResponse::builder()
-                .status_code(422)
+                .status_code(200)
                 .headers(HeaderMap::new())
                 .multi_value_headers(HeaderMap::new())
                 .body(Body::Text(
-                    format!(r#"{{ "success": false, "error": "invalid game type" }}"#).to_owned()
+                    format!(r#"{{ "success": true, "room": "{}" }}"#, room_id).to_owned()
                 ))
                 .is_base64_encoded(false)
                 .build()
-        );
+        )
     }
-
-    if size.is_none() {
-        return Ok(
-            ApiGatewayProxyResponse::builder()
-                .status_code(422)
-                .headers(HeaderMap::new())
-                .multi_value_headers(HeaderMap::new())
-                .body(Body::Text(
-                    format!(r#"{{ "success": false, "error": "invalid game size" }}"#).to_owned()
-                ))
-                .is_base64_encoded(false)
-                .build()
-        );
-    }
-
-    if opponent.is_none() {
-        return Ok(
-            ApiGatewayProxyResponse::builder()
-                .status_code(422)
-                .headers(HeaderMap::new())
-                .multi_value_headers(HeaderMap::new())
-                .body(Body::Text(
-                    format!(r#"{{ "success": false, "error": "invalid game opponent" }}"#).to_owned()
-                ))
-                .is_base64_encoded(false)
-                .build()
-        );
-    }
-
-    let board = Board::builder()
-        .game_type(*game_type.unwrap())
-        .opponent(*opponent.unwrap())
-        .size(*size.unwrap())
-        .build();
-
-    let room_id = Alphanumeric.sample_string(&mut rand::rng(), 8);
-
-    Ok(
-        ApiGatewayProxyResponse::builder()
-            .status_code(200)
-            .headers(HeaderMap::new())
-            .multi_value_headers(HeaderMap::new())
-            .body(Body::Text(
-                format!(r#"{{ "success": true, "room": "{}" }}"#, room_id).to_owned()
-            ))
-            .is_base64_encoded(false)
-            .build()
-    )
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::database::mock::MockDatabase;
     use super::super::testing::create_mock_request;
     use super::*;
 
-    #[test]
-    fn create_handler_invalid_json() {
+    #[tokio::test]
+    async fn create_handler_invalid_json() {
         let event = create_mock_request(
             "create".to_owned(),
             format!(r#"{{ "action": "create" }}"#).to_owned()
         );
 
-        let response = create_handler(event);
+        let mock_database = MockDatabase::new();
+        let route = CreateRoute::new(&mock_database);
+        let response = route.handle_request(event).await;
 
         assert!(response.is_ok());
 

@@ -4,45 +4,58 @@ use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProx
 use aws_lambda_events::http::HeaderMap;
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
+use super::route::Route;
+
+pub struct DisconnectRoute {}
+
+impl DisconnectRoute {
+    /// Creates a new disconnect route
+    pub fn new() -> Self {
+        Self {}
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct DisconnectRequest {}
 
-/// Processes request to disconnect websocket
-/// 
-/// @param event - the lambda event received from api gateway\
-/// @return an immediate response to api-gateway
-pub fn disconnect_handler(
-    event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
-) -> Result<ApiGatewayProxyResponse, Error> {
-    let body = event.payload.body.unwrap_or("{}".to_owned());
+impl Route for DisconnectRoute {
+    /// Processes request to disconnect websocket
+    /// 
+    /// @param event - the lambda event received from api gateway\
+    /// @return an immediate response to api-gateway
+    async fn handle_request(
+        &self,
+        event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
+    ) -> Result<ApiGatewayProxyResponse, Error> {
+        let body = event.payload.body.unwrap_or("{}".to_owned());
 
-    let request: DisconnectRequest = match serde_json::from_str(&body) {
-        Ok(request) => request,
-        Err(err) => {
-            println!("Json error: {:?}", err);
+        let request: DisconnectRequest = match serde_json::from_str(&body) {
+            Ok(request) => request,
+            Err(err) => {
+                println!("Json error: {:?}", err);
 
-            return Ok(
-                ApiGatewayProxyResponse::builder()
-                    .status_code(400)
-                    .headers(HeaderMap::new())
-                    .multi_value_headers(HeaderMap::new())
-                    .is_base64_encoded(false)
-                    .build()
-            );
-        }
-    };
+                return Ok(
+                    ApiGatewayProxyResponse::builder()
+                        .status_code(400)
+                        .headers(HeaderMap::new())
+                        .multi_value_headers(HeaderMap::new())
+                        .is_base64_encoded(false)
+                        .build()
+                );
+            }
+        };
 
-    println!("Parsed request: {:?}", request);
+        println!("Parsed request: {:?}", request);
 
-    Ok(
-        ApiGatewayProxyResponse::builder()
-            .status_code(200)
-            .headers(HeaderMap::new())
-            .multi_value_headers(HeaderMap::new())
-            .is_base64_encoded(false)
-            .build()
-    )
+        Ok(
+            ApiGatewayProxyResponse::builder()
+                .status_code(200)
+                .headers(HeaderMap::new())
+                .multi_value_headers(HeaderMap::new())
+                .is_base64_encoded(false)
+                .build()
+        )
+    }
 }
 
 #[cfg(test)]
@@ -50,14 +63,15 @@ mod tests {
     use super::super::testing::create_mock_request;
     use super::*;
 
-    #[test]
-    fn disconnect_handler_invalid_json() {
+    #[tokio::test]
+    async fn disconnect_handler_invalid_json() {
         let event = create_mock_request(
             "$disconnect".to_owned(),
             format!(r#"{{ "action": "$disconnect", }}"#).to_owned()
         );
 
-        let response = disconnect_handler(event);
+        let route = DisconnectRoute::new();
+        let response = route.handle_request(event).await;
 
         assert!(response.is_ok());
 
@@ -67,14 +81,15 @@ mod tests {
         assert!(response.body.is_none());
     }
 
-    #[test]
-    fn disconnect_handler_returns_success() {
+    #[tokio::test]
+    async fn disconnect_handler_returns_success() {
         let event = create_mock_request(
             "$disconnect".to_owned(),
             format!(r#"{{ }}"#).to_owned()
         );
 
-        let response = disconnect_handler(event);
+        let route = DisconnectRoute::new();
+        let response = route.handle_request(event).await;
 
         assert!(response.is_ok());
 

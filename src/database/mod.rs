@@ -2,3 +2,4 @@
 
 pub mod dbtrait;
 pub mod dynamodb;
+pub mod mock;
