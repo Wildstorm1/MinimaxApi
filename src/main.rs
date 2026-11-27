@@ -1,5 +1,6 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
+pub mod database;
 pub mod handler;
 pub mod game;
 

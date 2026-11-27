@@ -1,0 +1,52 @@
+/* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
+
+use serde::{ Serialize, Deserialize };
+use super::super::game::state::GameState;
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Player {
+    avatar: String,
+    player_id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Record {
+    state: GameState,
+    lower_player: Player,
+    upper_player: Player,
+    connections: Vec<String>,
+}
+
+pub struct StoreRequest {
+    pub room_id: String,
+    pub record: Record,
+}
+
+pub struct StoreResponse {
+    pub success: bool,
+}
+
+pub struct GetRequest {
+    pub room_id: String,
+    pub record: Record,
+}
+
+pub struct GetResponse {
+    pub success: bool,
+    pub record: Option<Record>,
+}
+
+/// Interface over a database that stores game state
+pub trait Database {
+    /// Store the record under 'room_id'
+    /// 
+    /// @param request - the request to store a record in the db
+    /// @return the result of storing a record in the db
+    async fn store(&self, request: StoreRequest) -> StoreResponse;
+
+    /// Fetches the record under 'room_id'
+    /// 
+    /// @param request - the request to get a record from the db
+    /// @return the result of getting a record from the db
+    async fn get(&self, request: GetRequest) -> GetResponse;
+}

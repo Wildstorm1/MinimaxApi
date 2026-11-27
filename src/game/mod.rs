@@ -4,4 +4,5 @@ mod generation;
 
 pub mod cell;
 pub mod board;
+pub mod state;
 pub mod coordinate;
