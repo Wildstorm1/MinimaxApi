@@ -5,16 +5,16 @@ use super::super::game::state::GameState;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Player {
-    avatar: String,
-    player_id: String,
+    pub is_ai: bool,
+    pub avatar: String,
+    pub player_id: String,
+    pub connection_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Record {
-    state: GameState,
-    lower_player: Player,
-    upper_player: Player,
-    connections: Vec<String>,
+    pub state: GameState,
+    pub connections: Vec<Player>,
 }
 
 pub struct StoreRequest {

@@ -8,7 +8,9 @@ use rand::distr::{ Alphanumeric, SampleString };
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use serde::Deserialize;
-use super::super::database::dbtrait::{ Database };
+use uuid::Uuid;
+use super::super::database::dbtrait::{ Database, StoreRequest, Record, Player };
+use super::super::game::state::{ GameState };
 use super::super::game::board::{ GameType, Opponent, Size, Board };
 use super::route::Route;
 
@@ -146,6 +148,44 @@ impl <'a, D: Database> Route for CreateRoute<'a, D> {
             .build();
 
         let room_id = Alphanumeric.sample_string(&mut rand::rng(), 8);
+
+        let mut connection_list = vec![];
+
+        if *opponent.unwrap() == Opponent::AI {
+            connection_list.push(Player {
+                is_ai: true,
+                avatar: "🤖".to_owned(),
+                player_id: Uuid::new_v4().to_string(),
+                connection_id: None,
+            });
+        }
+
+        let store_request = StoreRequest {
+            room_id: room_id.clone(),
+            record: Record {
+                state: GameState {
+                    player_turn: 0,
+                    board: board,
+                },
+                connections: connection_list,
+            }
+        };
+
+        let store_response = self.database.store(store_request).await;
+
+        if !store_response.success {
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(500)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
 
         Ok(
             ApiGatewayProxyResponse::builder()
