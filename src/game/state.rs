@@ -3,7 +3,7 @@
 use serde::{ Serialize, Deserialize };
 use super::board::Board;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct GameState {
     pub player_turn: u8,
     pub board: Board,

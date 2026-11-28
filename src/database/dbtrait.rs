@@ -4,7 +4,7 @@ use serde::{ Serialize, Deserialize };
 use std::future::Future;
 use super::super::game::state::GameState;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Player {
     pub is_ai: bool,
     pub avatar: String,
@@ -12,7 +12,7 @@ pub struct Player {
     pub connection_id: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Record {
     pub state: GameState,
     pub connections: Vec<Player>,

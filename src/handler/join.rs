@@ -9,7 +9,8 @@ use aws_sdk_apigatewaymanagement::primitives::Blob;
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use uuid::Uuid;
-use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest };
+use super::super::game::cell::PLAYER_SHIFT;
+use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest, Player };
 use super::route::Route;
 
 pub struct JoinRoute<'a, D: Database + Sync> {
@@ -42,6 +43,8 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
         &self,
         event: LambdaEvent<ApiGatewayWebsocketProxyRequest>,
     ) -> Result<ApiGatewayProxyResponse, Error> {
+        let ctx = event.payload.request_context.clone();
+        let connection_id = ctx.connection_id.unwrap_or_default();
         let body = event.payload.body.unwrap_or("{}".to_owned());
 
         let request: JoinGameRequest = match serde_json::from_str(&body) {
@@ -65,7 +68,107 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
 
         println!("Parsed request: {:?}", request);
 
+        let get_request = GetRequest {
+            room_id: request.room.clone(),
+        };
+
+        let get_response = self.database.get(get_request).await;
+
+        if !get_response.success || get_response.checksum.is_none() || get_response.record.is_none() {
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(500)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "no record for room in database" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        let mut game_record = get_response.record.unwrap();
+
+        let is_already_connected = game_record.connections.iter().any(|player| {
+            player.connection_id.is_some() && *player.connection_id.as_ref().unwrap() == connection_id
+        });
+
+        if is_already_connected {
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "player is already connected" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
         let player_id = Uuid::new_v4();
+
+        game_record.connections.push(Player {
+            is_ai: false,
+            avatar: "😀".to_owned(),
+            player_id: player_id.to_string(),
+            connection_id: Some(connection_id),
+        });
+
+        let player_index = game_record.connections.len() - 1;
+        let board_cells = game_record.state.board.len();
+
+        if player_index == 0 {
+            let mut start_cell = game_record.state.board.get_cell_by_index(0);
+            start_cell = start_cell | ((player_index + 1) << PLAYER_SHIFT) as u8;
+            game_record.state.board.set_cell_by_index(0, start_cell);
+        } else if player_index == 1 {
+            let mut start_cell = game_record.state.board.get_cell_by_index(board_cells - 1);
+            start_cell = start_cell | ((player_index + 1) << PLAYER_SHIFT) as u8;
+            game_record.state.board.set_cell_by_index(board_cells - 1, start_cell);
+        }
+
+        let store_request = StoreRequest {
+            room_id: request.room,
+            record: game_record.clone(),
+            checksum: Some(get_response.checksum.unwrap()),
+        };
+
+        let store_response = self.database.store(store_request).await;
+
+        if !store_response.success {
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(500)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        let shared_config = aws_config::load_from_env().await;
+        let api_config = ApiGwConfigBuilder::from(&shared_config)
+            .endpoint_url(r#"https://minimaxws.montyn-projects.com"#)
+            .region(Region::new("us-east-1"))
+            .build();
+
+        let client = ApiGwClient::from_conf(api_config);
+
+        for player in game_record.connections {
+            if player.connection_id.is_some() {
+                client.post_to_connection()
+                    .connection_id(player.connection_id.unwrap())
+                    .data(Blob::new("from backend".as_bytes()))
+                    .send()
+                    .await?;                    
+            }
+        };
 
         Ok(
             ApiGatewayProxyResponse::builder()
@@ -114,29 +217,3 @@ mod tests {
         }
     }
 }
-
-/*
-if let (Some(domain), Some(stage)) = (ctx.domain_name, ctx.stage) {
-    let endpoint_url = format!("https://{}/{}", domain, stage);
-    send_message(&endpoint_url, &connection_id, "Message received!").await?;
-}
-
-async fn send_message(endpoint_url: &str, connection_id: &str, msg: &str) -> Result<(), Error> {
-    let shared_config = aws_config::load_from_env().await;
-    let api_config = ApiGwConfigBuilder::from(&shared_config)
-        .endpoint_url(endpoint_url)
-        .region(Region::new("us-east-1"))
-        .build();
-
-    let client = ApiGwClient::from_conf(api_config);
-
-    client
-        .post_to_connection()
-        .connection_id(connection_id)
-        .data(Blob::new(msg.as_bytes()))
-        .send()
-        .await?;
-
-    Ok(())
-}
-*/

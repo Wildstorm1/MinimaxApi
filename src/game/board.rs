@@ -8,7 +8,7 @@ use super::generation::{ exclusive_square_painter, exclusive_hexagon_painter };
 use super::coordinate::Coordinate;
 use super::cell::Cell;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Board {
     shape: GameType,
     colors: u8,
@@ -18,6 +18,12 @@ pub struct Board {
 }
 
 impl Board {
+    /// @return the number of cells in the board
+    #[inline]
+    pub fn len(&self) -> u16 {
+        self.data.len() as u16
+    }
+
     /// @return the number of rows in the board
     #[inline]
     pub fn get_rows(&self) -> u8 {
