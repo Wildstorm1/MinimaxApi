@@ -18,9 +18,12 @@ pub struct Record {
     pub connections: Vec<Player>,
 }
 
+pub type Checksum = Vec<u8>;
+
 pub struct StoreRequest {
     pub room_id: String,
     pub record: Record,
+    pub checksum: Option<Checksum>,
 }
 
 pub struct StoreResponse {
@@ -29,12 +32,12 @@ pub struct StoreResponse {
 
 pub struct GetRequest {
     pub room_id: String,
-    pub record: Record,
 }
 
 pub struct GetResponse {
     pub success: bool,
     pub record: Option<Record>,
+    pub checksum: Option<Checksum>,
 }
 
 /// Interface over a database that stores game state
@@ -43,6 +46,7 @@ pub trait Database {
     /// 
     /// @param request - the request to store a record in the db
     /// @return the result of storing a record in the db
+    /// @note - the item is only updated if the checksum matches the given checksum
     fn store(&self, request: StoreRequest) -> impl Future<Output = StoreResponse> + Send;
 
     /// Fetches the record under 'room_id'

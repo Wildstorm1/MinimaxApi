@@ -9,7 +9,7 @@ use aws_sdk_apigatewaymanagement::primitives::Blob;
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use uuid::Uuid;
-use super::super::database::dbtrait::{ Database };
+use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest };
 use super::route::Route;
 
 pub struct JoinRoute<'a, D: Database + Sync> {

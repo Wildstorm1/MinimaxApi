@@ -147,7 +147,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
             .size(*size.unwrap())
             .build();
 
-        let room_id = Alphanumeric.sample_string(&mut rand::rng(), 8);
+        let room_id = Alphanumeric.sample_string(&mut rand::rng(), 4);
 
         let mut connection_list = vec![];
 
@@ -168,7 +168,8 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                     board: board,
                 },
                 connections: connection_list,
-            }
+            },
+            checksum: None,
         };
 
         let store_response = self.database.store(store_request).await;

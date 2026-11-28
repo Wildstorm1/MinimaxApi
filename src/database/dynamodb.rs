@@ -5,6 +5,7 @@ use aws_sdk_dynamodb::types::{ AttributeValue };
 use aws_sdk_dynamodb::primitives::Blob;
 use std::time::{ SystemTime, UNIX_EPOCH };
 use postcard::{ to_stdvec, from_bytes };
+use sha2::{ Sha256, Digest };
 use super::dbtrait::{ Database, StoreRequest, StoreResponse, GetRequest, GetResponse };
 
 /// Seconds to add to the current time before the dynamodb record will expire
@@ -43,7 +44,7 @@ impl Database for DynamoDbDatabase {
         let expiration_date = format!("{}", seconds_timestamp + TTL_SECONDS);
 
         let record_bytes = match to_stdvec(&request.record) {
-            Ok(bytes) => Blob::new(bytes),
+            Ok(bytes) => bytes,
             Err(err) => {
                 println!("Error serializing record to bytes: {}", err);
 
@@ -53,13 +54,25 @@ impl Database for DynamoDbDatabase {
             }
         };
 
-        let db_result = self.client.put_item()
+        let checksum = Sha256::digest(record_bytes.clone()).to_vec();
+
+        let mut put_item_builder = self.client.put_item()
             .table_name(self.table_name.clone())
             .item("expires_at", AttributeValue::N(expiration_date))
+            .item("checksum", AttributeValue::B(Blob::new(checksum)))
             .item("room_id", AttributeValue::S(request.room_id))
-            .item("state", AttributeValue::B(record_bytes))
-            .send()
-            .await;
+            .item("state", AttributeValue::B(Blob::new(record_bytes)));
+
+        if request.checksum.is_some() {
+            put_item_builder = put_item_builder.condition_expression("#cs = :expected")
+                .expression_attribute_names("#cs", "checksum")
+                .expression_attribute_values(
+                    ":expected",
+                    AttributeValue::B(Blob::new(request.checksum.unwrap()))
+                );
+        }
+
+        let db_result = put_item_builder.send().await;
 
         match db_result {
             Ok(_output) => {
@@ -92,6 +105,7 @@ impl Database for DynamoDbDatabase {
                 return GetResponse {
                     success: false,
                     record: None,
+                    checksum: None,
                 };
             }
         };
@@ -102,6 +116,7 @@ impl Database for DynamoDbDatabase {
                 return GetResponse {
                     success: true,
                     record: None,
+                    checksum: None,
                 };
             }
         };
@@ -110,6 +125,7 @@ impl Database for DynamoDbDatabase {
             return GetResponse {
                 success: true,
                 record: None,
+                checksum: None,
             };
         }
 
@@ -119,6 +135,18 @@ impl Database for DynamoDbDatabase {
                 return GetResponse {
                     success: true,
                     record: None,
+                    checksum: None,
+                };
+            }
+        };
+
+        let checksum_binary = match item.get("checksum").unwrap() {
+            AttributeValue::B(blob) => blob.clone().into_inner(),
+            _ => {
+                return GetResponse {
+                    success: true,
+                    record: None,
+                    checksum: None,
                 };
             }
         };
@@ -128,6 +156,7 @@ impl Database for DynamoDbDatabase {
                 GetResponse {
                     success: true,
                     record: Some(record),
+                    checksum: Some(checksum_binary),
                 }
             },
             Err(err) => {
@@ -136,6 +165,7 @@ impl Database for DynamoDbDatabase {
                 GetResponse {
                     success: false,
                     record: None,
+                    checksum: None,
                 }
             }
         }

@@ -21,6 +21,7 @@ impl Database for MockDatabase {
         GetResponse {
             success: true,
             record: None,
+            checksum: None,
         }
     }
 }
