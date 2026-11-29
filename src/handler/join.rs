@@ -4,27 +4,34 @@ use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProx
 use aws_lambda_events::http::HeaderMap;
 use aws_lambda_events::encodings::{ Body };
 use lambda_runtime::tracing::{ error, info };
-use aws_sdk_apigatewaymanagement::{ Client as ApiGwClient };
-use aws_sdk_apigatewaymanagement::config::{ Builder as ApiGwConfigBuilder, Region };
-use aws_sdk_apigatewaymanagement::primitives::Blob;
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use uuid::Uuid;
+use crate::api::apitrait::SendRoomRequest;
+
 use super::super::game::cell::PLAYER_SHIFT;
-use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest, Player };
+use super::super::game::state::{ Player };
+use super::super::api::apitrait::{ Api };
+use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest };
 use super::route::Route;
 
-pub struct JoinRoute<'a, D: Database + Sync> {
+pub struct JoinRoute<'a, D: Database + Sync, A: Api + Sync> {
     database: &'a D,
+    api: &'a A,
 }
 
-impl <'a, D: Database + Sync> JoinRoute<'a, D> {
+impl <'a, D: Database + Sync, A: Api + Sync> JoinRoute<'a, D, A> {
     /// Creates a new join route
     /// 
     /// @param database - the database to store and load matches from
-    pub fn new(database: &'a D) -> Self {
+    /// @param api - the api used to push updates back to users
+    pub fn new(
+        database: &'a D,
+        api: &'a A,
+    ) -> Self {
         Self {
-            database: database
+            database: database,
+            api: api,
         }
     }
 }
@@ -35,7 +42,7 @@ struct JoinGameRequest {
     room: String,
 }
 
-impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
+impl <'a, D: Database + Sync, A: Api + Sync> Route for JoinRoute<'a, D, A> {
     /// Processes request to join websocket
     /// 
     /// @param event - the lambda event received from api gateway\
@@ -93,7 +100,7 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
 
         let mut game_record = get_response.record.unwrap();
 
-        let is_already_connected = game_record.connections.iter().any(|player| {
+        let is_already_connected = game_record.room.connections.iter().any(|player| {
             player.connection_id.is_some() && *player.connection_id.as_ref().unwrap() == connection_id
         });
 
@@ -115,24 +122,24 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
 
         let player_id = Uuid::new_v4();
 
-        game_record.connections.push(Player {
+        game_record.room.connections.push(Player {
             is_ai: false,
             avatar: "😀".to_owned(),
             player_id: player_id.to_string(),
             connection_id: Some(connection_id),
         });
 
-        let player_index = game_record.connections.len() - 1;
-        let board_cells = game_record.state.board.len();
+        let player_index = game_record.room.connections.len() - 1;
+        let board_cells = game_record.room.state.board.len();
 
         if player_index == 0 {
-            let mut start_cell = game_record.state.board.get_cell_by_index(0);
+            let mut start_cell = game_record.room.state.board.get_cell_by_index(0);
             start_cell = start_cell | ((player_index + 1) << PLAYER_SHIFT) as u8;
-            game_record.state.board.set_cell_by_index(0, start_cell);
+            game_record.room.state.board.set_cell_by_index(0, start_cell);
         } else if player_index == 1 {
-            let mut start_cell = game_record.state.board.get_cell_by_index(board_cells - 1);
+            let mut start_cell = game_record.room.state.board.get_cell_by_index(board_cells - 1);
             start_cell = start_cell | ((player_index + 1) << PLAYER_SHIFT) as u8;
-            game_record.state.board.set_cell_by_index(board_cells - 1, start_cell);
+            game_record.room.state.board.set_cell_by_index(board_cells - 1, start_cell);
         }
 
         let store_request = StoreRequest {
@@ -159,21 +166,16 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
             );
         }
 
-        let shared_config = aws_config::load_from_env().await;
-        let api_config = ApiGwConfigBuilder::from(&shared_config)
-            .endpoint_url(r#"https://minimaxws.montyn-projects.com"#)
-            .region(Region::new("us-east-1"))
-            .build();
-
-        let client = ApiGwClient::from_conf(api_config);
-
-        for player in game_record.connections {
+        for player in &game_record.room.connections {
             if player.connection_id.is_some() {
-                client.post_to_connection()
-                    .connection_id(player.connection_id.unwrap())
-                    .data(Blob::new("from backend".as_bytes()))
-                    .send()
-                    .await?;                    
+                let send_room_result = self.api.send_room(SendRoomRequest {
+                    connection_id: player.connection_id.to_owned().unwrap(),
+                    room: game_record.room.clone(),
+                }).await;
+
+                if !send_room_result.success {
+                    error!("Error sending room to player connection, continuing anyways");
+                }
             }
         };
 
@@ -193,6 +195,7 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::api::mock::MockApi;
     use super::super::super::database::mock::MockDatabase;
     use super::super::testing::create_mock_request;
     use super::*;
@@ -204,8 +207,9 @@ mod tests {
             format!(r#"{{ "action": "join" }}"#).to_owned()
         );
 
+        let mock_api = MockApi::new();
         let mock_database = MockDatabase::new();
-        let route = JoinRoute::new(&mock_database);
+        let route = JoinRoute::new(&mock_database, &mock_api);
         let response = route.handle_request(event).await;
 
         assert!(response.is_ok());

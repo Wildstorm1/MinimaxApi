@@ -2,20 +2,11 @@
 
 use serde::{ Serialize, Deserialize };
 use std::future::Future;
-use super::super::game::state::GameState;
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct Player {
-    pub is_ai: bool,
-    pub avatar: String,
-    pub player_id: String,
-    pub connection_id: Option<String>,
-}
+use super::super::game::state::Room;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Record {
-    pub state: GameState,
-    pub connections: Vec<Player>,
+    pub room: Room,
 }
 
 pub type Checksum = Vec<u8>;

@@ -11,8 +11,8 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 use uuid::Uuid;
 use super::super::game::cell::PLAYER_SHIFT;
-use super::super::database::dbtrait::{ Database, StoreRequest, Record, Player };
-use super::super::game::state::{ GameState };
+use super::super::database::dbtrait::{ Database, StoreRequest, Record };
+use super::super::game::state::{ GameState, Player, Room };
 use super::super::game::board::{ GameType, Opponent, Size, Board };
 use super::route::Route;
 
@@ -175,11 +175,13 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
         let store_request = StoreRequest {
             room_id: room_id.clone(),
             record: Record {
-                state: GameState {
-                    player_turn: 0,
-                    board: board,
-                },
-                connections: connection_list,
+                room: Room {
+                    state: GameState {
+                        player_turn: 0,
+                        board: board,
+                    },
+                    connections: connection_list,
+                }
             },
             checksum: None,
         };

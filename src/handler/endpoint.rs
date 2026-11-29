@@ -9,25 +9,32 @@ use super::default::DefaultRoute;
 use super::create::CreateRoute;
 use super::join::JoinRoute;
 use super::turn::TurnRoute;
+use super::super::api::apitrait::{ Api };
 use super::super::database::dbtrait::{ Database };
 use super::route::Route;
 
-pub struct EndpointRouter<D: Database + Sync> {
+pub struct EndpointRouter<D: Database + Sync, A: Api + Sync> {
     database: D,
+    api: A,
 }
 
-impl <D: Database + Sync> EndpointRouter<D> {
+impl <D: Database + Sync, A: Api + Sync> EndpointRouter<D, A> {
     /// Creates a new endpoint router
     /// 
     /// @param database - the database to store and load matches from
-    pub fn new(database: D) -> Self {
+    /// @param api - the api to use to push data back to users
+    pub fn new(
+        database: D,
+        api: A,
+    ) -> Self {
         Self {
-            database: database
+            database: database,
+            api: api,
         }
     }
 }
 
-impl <D: Database + Sync> Route for EndpointRouter<D> {
+impl <D: Database + Sync, A: Api + Sync> Route for EndpointRouter<D, A> {
     /// Routes incomming lambda request to the proper event handler for
     /// its websocket route
     /// 
@@ -54,7 +61,7 @@ impl <D: Database + Sync> Route for EndpointRouter<D> {
             },
             "join" => {
                 info!("Client joined: {}", connection_id);
-                return JoinRoute::new(&self.database).handle_request(event).await;
+                return JoinRoute::new(&self.database, &self.api).handle_request(event).await;
             },
             "create" => {
                 info!("Client created: {}", connection_id);
