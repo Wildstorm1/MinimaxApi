@@ -4,11 +4,13 @@ pub mod database;
 pub mod handler;
 pub mod game;
 
-use lambda_runtime::{ run, service_fn, Error };
+use lambda_runtime::{ run, service_fn, tracing, Error };
 use handler::{ Route, EndpointRouter };
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
+    tracing::init_default_subscriber();
+
     let config = aws_config::load_from_env().await;
     let client = aws_sdk_dynamodb::Client::new(&config);
     let table_name = std::env::var("ROOM_DYNAMODB_TABLE_NAME").unwrap();

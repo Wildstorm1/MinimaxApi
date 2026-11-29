@@ -2,6 +2,7 @@
 
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
 use aws_lambda_events::http::HeaderMap;
+use lambda_runtime::tracing::{ info };
 use lambda_runtime::{ Error, LambdaEvent };
 use super::route::Route;
 
@@ -26,7 +27,7 @@ impl Route for DefaultRoute {
         /* We don't parse into a request struct because default structure is unknown */
         let body = event.payload.body.unwrap_or("{}".to_owned());
 
-        println!("Supplied body: {}", body);
+        info!("Supplied body: {}", body);
 
         Ok(
             ApiGatewayProxyResponse::builder()

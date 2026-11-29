@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-lambda_runtime = "0.13"
+lambda_runtime = { version = "1.5.0", features = ["tracing"] }
 aws_lambda_events = { version = "1.2.1", default-features = false, features = ["apigw", "builders"] }
 aws-config = { version = "1.13.4", features = ["behavior-version-latest"] }
 aws-sdk-apigatewaymanagement = "1.124.0"

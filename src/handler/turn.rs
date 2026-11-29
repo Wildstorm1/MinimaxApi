@@ -6,6 +6,7 @@ use aws_lambda_events::encodings::{ Body };
 use aws_sdk_apigatewaymanagement::{ Client as ApiGwClient };
 use aws_sdk_apigatewaymanagement::config::{ Builder as ApiGwConfigBuilder, Region };
 use aws_sdk_apigatewaymanagement::primitives::Blob;
+use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use super::super::database::dbtrait::{ Database };
@@ -48,7 +49,7 @@ impl <'a, D: Database + Sync> Route for TurnRoute<'a, D> {
         let request: TurnGameRequest = match serde_json::from_str(&body) {
             Ok(request) => request,
             Err(err) => {
-                println!("Json error: {:?}", err);
+                error!("Json error: {:?}", err);
 
                 return Ok(
                     ApiGatewayProxyResponse::builder()
@@ -64,7 +65,7 @@ impl <'a, D: Database + Sync> Route for TurnRoute<'a, D> {
             }
         };
 
-        println!("Parsed request: {:?}", request);
+        info!("Parsed request: {:?}", request);
 
         Ok(
             ApiGatewayProxyResponse::builder()

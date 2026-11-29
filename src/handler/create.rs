@@ -4,6 +4,7 @@ use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProx
 use aws_lambda_events::encodings::{ Body };
 use aws_lambda_events::http::HeaderMap;
 use lambda_runtime::{ Error, LambdaEvent };
+use lambda_runtime::tracing::{ error, info };
 use rand::distr::{ Alphanumeric, SampleString };
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -74,7 +75,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
         let request: CreateGameRequest = match serde_json::from_str(&body) {
             Ok(request) => request,
             Err(err) => {
-                println!("Json error: {:?}", err);
+                error!("Json error: {:?}", err);
 
                 return Ok(
                     ApiGatewayProxyResponse::builder()
@@ -90,7 +91,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
             }
         };
 
-        println!("Parsed request: {:?}", request);
+        info!("Parsed request: {:?}", request);
 
         let normalized_opponent = request.opponent.to_ascii_lowercase();
         let normalized_game_type = request.game_type.to_ascii_lowercase();
@@ -101,6 +102,8 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
         let size = VALID_SIZE_MAP.get(normalized_size.as_str());
 
         if game_type.is_none() {
+            error!("No game type found for input: {:?}", request);
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(422)
@@ -115,6 +118,8 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
         }
 
         if size.is_none() {
+            error!("No size found for input: {:?}", request);
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(422)
@@ -129,6 +134,8 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
         }
 
         if opponent.is_none() {
+            error!("No opponent found for input: {:?}", request);
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(422)
@@ -177,9 +184,13 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
             checksum: None,
         };
 
+        info!("Storing game record into database");
+
         let store_response = self.database.store(store_request).await;
 
         if !store_response.success {
+            error!("Error saving record to database");
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(500)
@@ -192,6 +203,8 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                     .build()
             );
         }
+
+        info!("Returning created room_id to user");
 
         Ok(
             ApiGatewayProxyResponse::builder()

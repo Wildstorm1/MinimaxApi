@@ -2,6 +2,7 @@
 
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
 use aws_lambda_events::http::HeaderMap;
+use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use super::route::Route;
@@ -32,7 +33,7 @@ impl Route for ConnectRoute {
         let request: ConnectRequest = match serde_json::from_str(&body) {
             Ok(request) => request,
             Err(err) => {
-                println!("Json error: {:?}", err);
+                error!("Json error: {:?}", err);
 
                 return Ok(
                     ApiGatewayProxyResponse::builder()
@@ -45,7 +46,7 @@ impl Route for ConnectRoute {
             }
         };
 
-        println!("Parsed request: {:?}", request);
+        info!("Parsed request: {:?}", request);
 
         Ok(
             ApiGatewayProxyResponse::builder()

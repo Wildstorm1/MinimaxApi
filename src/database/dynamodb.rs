@@ -3,6 +3,7 @@
 use aws_sdk_dynamodb::{ Client };
 use aws_sdk_dynamodb::types::{ AttributeValue };
 use aws_sdk_dynamodb::primitives::Blob;
+use lambda_runtime::tracing::{ error };
 use std::time::{ SystemTime, UNIX_EPOCH };
 use postcard::{ to_stdvec, from_bytes };
 use sha2::{ Sha256, Digest };
@@ -33,7 +34,7 @@ impl Database for DynamoDbDatabase {
         let seconds_timestamp = match SystemTime::now().duration_since(UNIX_EPOCH) {
             Ok(duration) => duration.as_secs(),
             Err(err) => {
-                println!("Error getting unix timestamp: {}", err);
+                error!("Error getting unix timestamp: {}", err);
 
                 return StoreResponse {
                     success: false,
@@ -46,7 +47,7 @@ impl Database for DynamoDbDatabase {
         let record_bytes = match to_stdvec(&request.record) {
             Ok(bytes) => bytes,
             Err(err) => {
-                println!("Error serializing record to bytes: {}", err);
+                error!("Error serializing record to bytes: {}", err);
 
                 return StoreResponse {
                     success: false,
@@ -81,7 +82,7 @@ impl Database for DynamoDbDatabase {
                 }
             },
             Err(err) => {
-                println!("Error storing type to dynamodb: {}", err);
+                error!("Error storing type to dynamodb: {}", err);
 
                 StoreResponse {
                     success: false,
@@ -100,7 +101,7 @@ impl Database for DynamoDbDatabase {
         let response = match db_result {
             Ok(output) => output,
             Err(err) => {
-                println!("Error getting record from dynamodb: {}", err);
+                error!("Error getting record from dynamodb: {}", err);
 
                 return GetResponse {
                     success: false,
@@ -113,17 +114,21 @@ impl Database for DynamoDbDatabase {
         let item = match response.item() {
             Some(item) => item,
             None => {
+                error!("Error finding item in database response");
+
                 return GetResponse {
-                    success: true,
+                    success: false,
                     record: None,
                     checksum: None,
                 };
             }
         };
 
-        if !item.contains_key("state") {
+        if !item.contains_key("state") || !item.contains_key("checksum") {
+            error!("Error expected key not found in database response");
+
             return GetResponse {
-                success: true,
+                success: false,
                 record: None,
                 checksum: None,
             };
@@ -132,8 +137,10 @@ impl Database for DynamoDbDatabase {
         let game_state_binary = match item.get("state").unwrap() {
             AttributeValue::B(blob) => blob.clone().into_inner(),
             _ => {
+                error!("Error state is not of expected type blob");
+
                 return GetResponse {
-                    success: true,
+                    success: false,
                     record: None,
                     checksum: None,
                 };
@@ -143,8 +150,10 @@ impl Database for DynamoDbDatabase {
         let checksum_binary = match item.get("checksum").unwrap() {
             AttributeValue::B(blob) => blob.clone().into_inner(),
             _ => {
+                error!("Error checksum is not of expected type blob");
+
                 return GetResponse {
-                    success: true,
+                    success: false,
                     record: None,
                     checksum: None,
                 };
@@ -160,7 +169,7 @@ impl Database for DynamoDbDatabase {
                 }
             },
             Err(err) => {
-                println!("Error deserializing record from binary: {}", err);
+                error!("Error deserializing record from binary: {}", err);
 
                 GetResponse {
                     success: false,

@@ -3,6 +3,7 @@
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
 use aws_lambda_events::http::HeaderMap;
 use aws_lambda_events::encodings::{ Body };
+use lambda_runtime::tracing::{ error, info };
 use aws_sdk_apigatewaymanagement::{ Client as ApiGwClient };
 use aws_sdk_apigatewaymanagement::config::{ Builder as ApiGwConfigBuilder, Region };
 use aws_sdk_apigatewaymanagement::primitives::Blob;
@@ -50,7 +51,7 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
         let request: JoinGameRequest = match serde_json::from_str(&body) {
             Ok(request) => request,
             Err(err) => {
-                println!("Json error: {:?}", err);
+                error!("Json error: {:?}", err);
 
                 return Ok(
                     ApiGatewayProxyResponse::builder()
@@ -66,7 +67,7 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
             }
         };
 
-        println!("Parsed request: {:?}", request);
+        info!("Parsed request: {:?}", request);
 
         let get_request = GetRequest {
             room_id: request.room.clone(),
@@ -75,6 +76,8 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
         let get_response = self.database.get(get_request).await;
 
         if !get_response.success || get_response.checksum.is_none() || get_response.record.is_none() {
+            error!("Unexpected response from database");
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(500)
@@ -95,6 +98,8 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
         });
 
         if is_already_connected {
+            error!("Connection id {} already exists in connection list", connection_id);
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(400)
@@ -139,6 +144,8 @@ impl <'a, D: Database + Sync> Route for JoinRoute<'a, D> {
         let store_response = self.database.store(store_request).await;
 
         if !store_response.success {
+            error!("Error storing record to database");
+
             return Ok(
                 ApiGatewayProxyResponse::builder()
                     .status_code(500)

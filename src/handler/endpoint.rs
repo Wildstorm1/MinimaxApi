@@ -1,6 +1,7 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
+use lambda_runtime::tracing::{ info };
 use lambda_runtime::{ Error, LambdaEvent };
 use super::disconnect::DisconnectRoute;
 use super::connect::ConnectRoute;
@@ -40,31 +41,31 @@ impl <D: Database + Sync> Route for EndpointRouter<D> {
         let route_key = ctx.route_key.as_deref().unwrap_or("$default");
         let connection_id = ctx.connection_id.unwrap_or_default();
 
-        println!("Client route_key: {}", route_key);
+        info!("Client route_key: {}", route_key);
 
         match route_key {
             "$connect" => {
-                println!("Client connected: {}", connection_id);
+                info!("Client connected: {}", connection_id);
                 return ConnectRoute::new().handle_request(event).await;
             },
             "$disconnect" => {
-                println!("Client disconnected: {}", connection_id);
+                info!("Client disconnected: {}", connection_id);
                 return DisconnectRoute::new().handle_request(event).await;
             },
             "join" => {
-                println!("Client joined: {}", connection_id);
+                info!("Client joined: {}", connection_id);
                 return JoinRoute::new(&self.database).handle_request(event).await;
             },
             "create" => {
-                println!("Client created: {}", connection_id);
+                info!("Client created: {}", connection_id);
                 return CreateRoute::new(&self.database).handle_request(event).await;
             },
             "turn" => {
-                println!("Client took turn: {}", connection_id);
+                info!("Client took turn: {}", connection_id);
                 return TurnRoute::new(&self.database).handle_request(event).await;
             },
             _ => {
-                println!("Unmapped endpoint, ignoring: {}", connection_id);
+                info!("Unmapped endpoint, ignoring: {}", connection_id);
                 return DefaultRoute::new().handle_request(event).await;
             },
         }
