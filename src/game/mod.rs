@@ -2,6 +2,7 @@
 
 mod generation;
 
+pub mod ai;
 pub mod cell;
 pub mod board;
 pub mod state;

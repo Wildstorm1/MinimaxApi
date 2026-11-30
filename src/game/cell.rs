@@ -3,6 +3,9 @@
 /// Alias for a cell
 pub type Cell = u8;
 
+/// Alias for a color
+pub type Color = u8;
+
 /// Mask for bits which encode the cell color
 pub const COLOR_BITS: Cell = 0b00111111;
 

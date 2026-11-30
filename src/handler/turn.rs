@@ -6,8 +6,11 @@ use aws_lambda_events::encodings::{ Body };
 use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
+use super::super::game::state::{ Room };
+use super::super::game::ai::{ select_color };
+use super::super::game::algorithm::{ apply_turn_on_exclusive_board };
 use super::super::api::apitrait::{ Api, SendRoomRequest };
-use super::super::database::dbtrait::{ Database };
+use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest, Record };
 use super::route::Route;
 
 pub struct TurnRoute<'a, D: Database + Sync, A: Api + Sync> {
@@ -70,6 +73,210 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
         };
 
         info!("Parsed request: {:?}", request);
+
+        let get_request = GetRequest {
+            room_id: request.room.clone(),
+        };
+
+        let get_response = self.database.get(get_request).await;
+
+        if !get_response.success || get_response.checksum.is_none() || get_response.record.is_none() {
+            error!("Unexpected response from database");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(500)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "no record for room in database" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        let game_record = get_response.record.unwrap();
+        let connections = game_record.room.connections;
+        let mut state = game_record.room.state;
+
+        let player_index = connections.iter().position(|player| {
+            player.player_id == request.player_id
+        });
+
+        if player_index.is_none() || player_index.unwrap() as u8 != state.player_turn {
+            error!("Player invalid or it is not currently player ids turn");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "not players turn" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        if connections[player_index.unwrap()].is_ai {
+            error!("Given player is ai and is invalid to take a turn for");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "not players turn" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        if request.color >= state.board.get_colors() {
+            error!("Given color is out of range of valid colors");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "invalid color" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        apply_turn_on_exclusive_board(&mut state.board, state.player_turn, request.color);
+        state.player_turn = 1 - state.player_turn;
+
+        let store_request = StoreRequest {
+            room_id: request.room.clone(),
+            record: Record {
+                room: Room {
+                    state: state.clone(),
+                    connections: connections.clone(),
+                }
+            },
+            checksum: Some(get_response.checksum.unwrap()),
+        };
+
+        let store_response = self.database.store(store_request).await;
+
+        if !store_response.success {
+            error!("Error storing record to database");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(500)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        for player in &connections {
+            if player.connection_id.is_some() {
+                let send_room_result = self.api.send_room(SendRoomRequest {
+                    connection_id: player.connection_id.to_owned().unwrap(),
+                    room: Room {
+                        state: state.clone(),
+                        connections: connections.clone(),
+                    }
+                }).await;
+
+                if !send_room_result.success {
+                    error!("Error sending room to player connection, continuing anyways");
+                }
+            }
+        };
+
+        let get_request = GetRequest {
+            room_id: request.room.clone(),
+        };
+
+        let get_response = self.database.get(get_request).await;
+
+        if !get_response.success || get_response.checksum.is_none() || get_response.record.is_none() {
+            error!("Unexpected response from database");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(500)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "no record for room in database" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
+        let game_record = get_response.record.unwrap();
+        let connections = game_record.room.connections;
+        let mut state = game_record.room.state;
+        let player = connections.get(state.player_turn as usize);
+
+        if player.is_some() && player.unwrap().is_ai {
+            let next_color = select_color(state.clone());
+            apply_turn_on_exclusive_board(&mut state.board, state.player_turn, next_color);
+            state.player_turn = 1 - state.player_turn;
+
+            let store_request = StoreRequest {
+                room_id: request.room.clone(),
+                record: Record {
+                    room: Room {
+                        state: state.clone(),
+                        connections: connections.clone(),
+                    }
+                },
+                checksum: Some(get_response.checksum.unwrap()),
+            };
+
+            let store_response = self.database.store(store_request).await;
+
+            if !store_response.success {
+                error!("Error storing record to database");
+
+                return Ok(
+                    ApiGatewayProxyResponse::builder()
+                        .status_code(500)
+                        .headers(HeaderMap::new())
+                        .multi_value_headers(HeaderMap::new())
+                        .body(Body::Text(
+                            format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                        ))
+                        .is_base64_encoded(false)
+                        .build()
+                );
+            }
+
+            for player in &connections {
+                if player.connection_id.is_some() {
+                    let send_room_result = self.api.send_room(SendRoomRequest {
+                        connection_id: player.connection_id.to_owned().unwrap(),
+                        room: Room {
+                            state: state.clone(),
+                            connections: connections.clone(),
+                        }
+                    }).await;
+
+                    if !send_room_result.success {
+                        error!("Error sending room to player connection, continuing anyways");
+                    }
+                }
+            };
+        }
 
         Ok(
             ApiGatewayProxyResponse::builder()
