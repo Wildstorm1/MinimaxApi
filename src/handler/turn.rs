@@ -3,26 +3,30 @@
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
 use aws_lambda_events::http::HeaderMap;
 use aws_lambda_events::encodings::{ Body };
-use aws_sdk_apigatewaymanagement::{ Client as ApiGwClient };
-use aws_sdk_apigatewaymanagement::config::{ Builder as ApiGwConfigBuilder, Region };
-use aws_sdk_apigatewaymanagement::primitives::Blob;
 use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
+use super::super::api::apitrait::{ Api, SendRoomRequest };
 use super::super::database::dbtrait::{ Database };
 use super::route::Route;
 
-pub struct TurnRoute<'a, D: Database + Sync> {
+pub struct TurnRoute<'a, D: Database + Sync, A: Api + Sync> {
     database: &'a D,
+    api: &'a A,
 }
 
-impl <'a, D: Database + Sync> TurnRoute<'a, D> {
+impl <'a, D: Database + Sync, A: Api + Sync> TurnRoute<'a, D, A> {
     /// Creates a new turn route
     /// 
     /// @param database - the database to store and load matches from
-    pub fn new(database: &'a D) -> Self {
+    /// @param api - the api used to push updates back to users
+    pub fn new(
+        database: &'a D,
+        api: &'a A,
+    ) -> Self {
         Self {
-            database: database
+            database: database,
+            api: api,
         }
     }
 }
@@ -35,7 +39,7 @@ struct TurnGameRequest {
     color: u8,
 }
 
-impl <'a, D: Database + Sync> Route for TurnRoute<'a, D> {
+impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
     /// Processes request to turn websocket
     /// 
     /// @param event - the lambda event received from api gateway\
@@ -83,6 +87,7 @@ impl <'a, D: Database + Sync> Route for TurnRoute<'a, D> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::api::mock::MockApi;
     use super::super::super::database::mock::MockDatabase;
     use super::super::testing::create_mock_request;
     use super::*;
@@ -94,8 +99,9 @@ mod tests {
             format!(r#"{{ "action": "turn" }}"#).to_owned()
         );
 
+        let mock_api = MockApi::new();
         let mock_database = MockDatabase::new();
-        let route = TurnRoute::new(&mock_database);
+        let route = TurnRoute::new(&mock_database, &mock_api);
         let response = route.handle_request(event).await;
 
         assert!(response.is_ok());

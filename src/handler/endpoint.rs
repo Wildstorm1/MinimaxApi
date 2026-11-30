@@ -69,7 +69,7 @@ impl <D: Database + Sync, A: Api + Sync> Route for EndpointRouter<D, A> {
             },
             "turn" => {
                 info!("Client took turn: {}", connection_id);
-                return TurnRoute::new(&self.database).handle_request(event).await;
+                return TurnRoute::new(&self.database, &self.api).handle_request(event).await;
             },
             _ => {
                 info!("Unmapped endpoint, ignoring: {}", connection_id);

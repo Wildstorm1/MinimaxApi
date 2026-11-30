@@ -7,11 +7,9 @@ use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use uuid::Uuid;
-use crate::api::apitrait::SendRoomRequest;
-
 use super::super::game::cell::PLAYER_SHIFT;
 use super::super::game::state::{ Player };
-use super::super::api::apitrait::{ Api };
+use super::super::api::apitrait::{ Api, SendRoomRequest };
 use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest };
 use super::route::Route;
 

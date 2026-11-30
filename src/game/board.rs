@@ -24,6 +24,18 @@ impl Board {
         self.data.len() as u16
     }
 
+    /// @return the number of colors in the board
+    #[inline]
+    pub fn get_colors(&self) -> u8 {
+        self.colors
+    }
+
+    /// @return the shape of cells in the board
+    #[inline]
+    pub fn get_shape(&self) -> GameType {
+        self.shape
+    }
+
     /// @return the number of rows in the board
     #[inline]
     pub fn get_rows(&self) -> u8 {
@@ -71,7 +83,7 @@ impl Board {
     /// @param i - the index whose cell to get\
     /// @panics if i is outside the size of the board
     #[inline]
-    pub fn get_cell_by_index(&mut self, i: u16) -> Cell {
+    pub fn get_cell_by_index(&self, i: u16) -> Cell {
         if i as usize >= self.data.len() {
             panic!("index out of range of board");
         }
@@ -84,7 +96,7 @@ impl Board {
     /// @param coord - the coordinate whose cell to get\
     /// @panics if coord is outside the size of the board
     #[inline]
-    pub fn get_cell_by_coordinate(&mut self, coord: Coordinate) -> Cell {
+    pub fn get_cell_by_coordinate(&self, coord: Coordinate) -> Cell {
         let i = coord.to_index(self.columns);
 
         if i >= self.data.len() {
@@ -242,6 +254,9 @@ mod tests {
 
         assert!(board.get_rows() > 0);
         assert!(board.get_columns() > 0);
+        assert!(board.get_colors() > 0);
+        assert_eq!(board.len(), board.get_rows() as u16 * board.get_columns() as u16);
+        assert_eq!(board.get_shape(), GameType::Square);
     }
 
     #[test]
@@ -254,6 +269,7 @@ mod tests {
 
         board.set_cell_by_index(0, 0xFF);
         assert_eq!(board.get_cell_by_index(0), 0xFF);
+        assert_eq!(board.get_shape(), GameType::Square);
     }
 
     #[test]
@@ -267,6 +283,7 @@ mod tests {
         let coord = Coordinate::new(0, 0);
         board.set_cell_by_coordinate(coord, 0xFF);
         assert_eq!(board.get_cell_by_coordinate(coord), 0xFF);
+        assert_eq!(board.get_shape(), GameType::Square);
     }
 
     #[test]
@@ -279,6 +296,7 @@ mod tests {
 
         board.set_cell_by_index(0, 0xFF);
         assert_eq!(board.get_cell_by_index(0), 0xFF);
+        assert_eq!(board.get_shape(), GameType::Hexagon);
     }
 
     #[test]
@@ -292,5 +310,6 @@ mod tests {
         let coord = Coordinate::new(0, 0);
         board.set_cell_by_coordinate(coord, 0xFF);
         assert_eq!(board.get_cell_by_coordinate(coord), 0xFF);
+        assert_eq!(board.get_shape(), GameType::Hexagon);
     }
 }
