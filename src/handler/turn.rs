@@ -104,6 +104,22 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
             player.player_id == request.player_id
         });
 
+        if connections.len() < 2 {
+            error!("Not enough players have joined to play the game");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "not enough players" }}"#).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
         if player_index.is_none() || player_index.unwrap() as u8 != state.player_turn {
             error!("Player invalid or it is not currently player ids turn");
 

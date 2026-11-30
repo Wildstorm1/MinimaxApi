@@ -158,6 +158,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
         let room_id = Alphanumeric.sample_string(&mut rand::rng(), 4);
 
         let mut connection_list = vec![];
+        let mut start_player_index = 0;
 
         if *opponent.unwrap() == Opponent::AI {
             connection_list.push(Player {
@@ -170,6 +171,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
             let mut start_cell = board.get_cell_by_index(0);
             start_cell = start_cell | (1 << PLAYER_SHIFT) as u8;
             board.set_cell_by_index(0, start_cell);
+            start_player_index = 1;
         }
 
         let store_request = StoreRequest {
@@ -177,7 +179,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
             record: Record {
                 room: Room {
                     state: GameState {
-                        player_turn: 0,
+                        player_turn: start_player_index,
                         board: board,
                     },
                     connections: connection_list,
