@@ -254,4 +254,85 @@ mod tests {
             _ => assert!(false)
         }
     }
+
+    #[tokio::test]
+    async fn create_handler_invalid_game_type() {
+        let event = create_mock_request(
+            "create".to_owned(),
+            format!(r#"{{ "action": "create", "game_type": "triangle", "opponent": "ai", "size": "small" }}"#).to_owned()
+        );
+
+        let mock_database = MockDatabase::new();
+        let route = CreateRoute::new(&mock_database);
+        let response = route.handle_request(event).await;
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 422);
+        assert!(response.body.is_some());
+
+        match response.body.unwrap() {
+            Body::Text(text) => {
+                assert!(text.contains(r#""error":"#));
+                assert!(text.contains(r#""success": false"#));
+            },
+            _ => assert!(false)
+        }
+    }
+
+    #[tokio::test]
+    async fn create_handler_invalid_opponent() {
+        let event = create_mock_request(
+            "create".to_owned(),
+            format!(r#"{{ "action": "create", "game_type": "square", "opponent": "nono", "size": "small" }}"#).to_owned()
+        );
+
+        let mock_database = MockDatabase::new();
+        let route = CreateRoute::new(&mock_database);
+        let response = route.handle_request(event).await;
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 422);
+        assert!(response.body.is_some());
+
+        match response.body.unwrap() {
+            Body::Text(text) => {
+                assert!(text.contains(r#""error":"#));
+                assert!(text.contains(r#""success": false"#));
+            },
+            _ => assert!(false)
+        }
+    }
+
+    #[tokio::test]
+    async fn create_handler_invalid_size() {
+        let event = create_mock_request(
+            "create".to_owned(),
+            format!(r#"{{ "action": "create", "game_type": "square", "opponent": "ai", "size": "tiny" }}"#).to_owned()
+        );
+
+        let mock_database = MockDatabase::new();
+        let route = CreateRoute::new(&mock_database);
+        let response = route.handle_request(event).await;
+
+        assert!(response.is_ok());
+
+        let response = response.unwrap();
+
+        assert_eq!(response.status_code, 422);
+        assert!(response.body.is_some());
+
+        match response.body.unwrap() {
+            Body::Text(text) => {
+                assert!(text.contains(r#""error":"#));
+                assert!(text.contains(r#""success": false"#));
+            },
+            _ => assert!(false)
+        }
+    }
 }
