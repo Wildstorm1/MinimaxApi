@@ -34,6 +34,7 @@ impl <'a, D: Database + Sync> CreateRoute<'a, D> {
 #[derive(Debug, Deserialize)]
 struct CreateGameRequest {
     action: String,
+    request_id: String,
     game_type: String,
     opponent: String,
     size: String,
@@ -110,7 +111,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "invalid game type" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "invalid game type", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -126,7 +127,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "invalid game size" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "invalid game size", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -142,7 +143,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "invalid game opponent" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "invalid game opponent", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -201,7 +202,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "error saving to database", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -216,7 +217,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                 .headers(HeaderMap::new())
                 .multi_value_headers(HeaderMap::new())
                 .body(Body::Text(
-                    format!(r#"{{ "success": true, "room": "{}" }}"#, room_id).to_owned()
+                    format!(r#"{{ "success": true, "room": "{}", "request_id": "{}" }}"#, room_id, request.request_id).to_owned()
                 ))
                 .is_base64_encoded(false)
                 .build()
@@ -234,7 +235,7 @@ mod tests {
     async fn create_handler_invalid_json() {
         let event = create_mock_request(
             "create".to_owned(),
-            format!(r#"{{ "action": "create" }}"#).to_owned()
+            format!(r#"{{ "action": "create", "request_id": "uuid" }}"#).to_owned()
         );
 
         let mock_database = MockDatabase::new();
@@ -261,7 +262,7 @@ mod tests {
     async fn create_handler_invalid_game_type() {
         let event = create_mock_request(
             "create".to_owned(),
-            format!(r#"{{ "action": "create", "game_type": "triangle", "opponent": "ai", "size": "small" }}"#).to_owned()
+            format!(r#"{{ "action": "create", "game_type": "triangle", "opponent": "ai", "size": "small", "request_id": "uuid" }}"#).to_owned()
         );
 
         let mock_database = MockDatabase::new();
@@ -288,7 +289,7 @@ mod tests {
     async fn create_handler_invalid_opponent() {
         let event = create_mock_request(
             "create".to_owned(),
-            format!(r#"{{ "action": "create", "game_type": "square", "opponent": "nono", "size": "small" }}"#).to_owned()
+            format!(r#"{{ "action": "create", "game_type": "square", "opponent": "nono", "size": "small", "request_id": "uuid" }}"#).to_owned()
         );
 
         let mock_database = MockDatabase::new();
@@ -315,7 +316,7 @@ mod tests {
     async fn create_handler_invalid_size() {
         let event = create_mock_request(
             "create".to_owned(),
-            format!(r#"{{ "action": "create", "game_type": "square", "opponent": "ai", "size": "tiny" }}"#).to_owned()
+            format!(r#"{{ "action": "create", "game_type": "square", "opponent": "ai", "size": "tiny", "request_id": "uuid" }}"#).to_owned()
         );
 
         let mock_database = MockDatabase::new();

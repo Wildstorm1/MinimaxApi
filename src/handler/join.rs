@@ -37,6 +37,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> JoinRoute<'a, D, A> {
 #[derive(Debug, Deserialize)]
 struct JoinGameRequest {
     action: String,
+    request_id: String,
     room: String,
 }
 
@@ -89,7 +90,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for JoinRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "no record for room in database" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "no record for room in database", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -111,7 +112,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for JoinRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "player is already connected" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "player is already connected", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -157,7 +158,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for JoinRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "error saving to database", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -183,7 +184,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for JoinRoute<'a, D, A> {
                 .headers(HeaderMap::new())
                 .multi_value_headers(HeaderMap::new())
                 .body(Body::Text(
-                    format!(r#"{{ "success": true, "player_id": "{}" }}"#, player_id).to_owned()
+                    format!(r#"{{ "success": true, "player_id": "{}", "request_id": "{}" }}"#, player_id, request.request_id).to_owned()
                 ))
                 .is_base64_encoded(false)
                 .build()

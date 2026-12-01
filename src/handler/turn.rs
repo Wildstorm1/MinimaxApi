@@ -37,6 +37,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> TurnRoute<'a, D, A> {
 #[derive(Debug, Deserialize)]
 struct TurnGameRequest {
     action: String,
+    request_id: String,
     room: String,
     player_id: String,
     color: u8,
@@ -89,7 +90,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "no record for room in database" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "no record for room in database", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -113,7 +114,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "not enough players" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "not enough players", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -129,7 +130,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "not players turn" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "not players turn", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -145,7 +146,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "not players turn" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "not players turn", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -161,7 +162,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "invalid color" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "invalid color", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -193,7 +194,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "error saving to database", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -231,7 +232,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                     .headers(HeaderMap::new())
                     .multi_value_headers(HeaderMap::new())
                     .body(Body::Text(
-                        format!(r#"{{ "success": false, "error": "no record for room in database" }}"#).to_owned()
+                        format!(r#"{{ "success": false, "error": "no record for room in database", "request_id": "{}" }}"#, request.request_id).to_owned()
                     ))
                     .is_base64_encoded(false)
                     .build()
@@ -270,7 +271,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                         .headers(HeaderMap::new())
                         .multi_value_headers(HeaderMap::new())
                         .body(Body::Text(
-                            format!(r#"{{ "success": false, "error": "error saving to database" }}"#).to_owned()
+                            format!(r#"{{ "success": false, "error": "error saving to database", "request_id": "{}" }}"#, request.request_id).to_owned()
                         ))
                         .is_base64_encoded(false)
                         .build()
@@ -300,7 +301,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                 .headers(HeaderMap::new())
                 .multi_value_headers(HeaderMap::new())
                 .body(Body::Text(
-                    format!(r#"{{ "success": true }}"#).to_owned()
+                    format!(r#"{{ "success": true, "request_id": "{}" }}"#, request.request_id).to_owned()
                 ))
                 .is_base64_encoded(false)
                 .build()
