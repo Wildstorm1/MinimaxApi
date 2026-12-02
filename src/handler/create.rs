@@ -181,6 +181,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                 room: Room {
                     state: GameState {
                         player_turn: start_player_index,
+                        winner_id: 0,
                         board: board,
                     },
                     connections: connection_list,

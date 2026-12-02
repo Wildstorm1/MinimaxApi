@@ -6,9 +6,10 @@ use aws_lambda_events::encodings::{ Body };
 use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
+use super::super::game::cell::{ COLOR_BITS };
 use super::super::game::state::{ Room };
 use super::super::game::ai::{ select_color };
-use super::super::game::algorithm::{ apply_turn_on_exclusive_board };
+use super::super::game::algorithm::{ apply_turn_on_exclusive_board, compute_winner_id };
 use super::super::api::apitrait::{ Api, SendRoomRequest };
 use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest, Record };
 use super::route::Route;
@@ -105,6 +106,22 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
             player.player_id == request.player_id
         });
 
+        if state.winner_id != 0 {
+            error!("Game is already over, cannot continue playing");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "game is over", "request_id": "{}" }}"#, request.request_id).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
         if connections.len() < 2 {
             error!("Not enough players have joined to play the game");
 
@@ -169,8 +186,28 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
             );
         }
 
+        if
+            request.color == state.board.get_cell_by_index(0) & COLOR_BITS ||
+            request.color == state.board.get_cell_by_index(state.board.len() - 1) & COLOR_BITS
+        {
+            error!("Given color is currently not selectable");
+
+            return Ok(
+                ApiGatewayProxyResponse::builder()
+                    .status_code(400)
+                    .headers(HeaderMap::new())
+                    .multi_value_headers(HeaderMap::new())
+                    .body(Body::Text(
+                        format!(r#"{{ "success": false, "error": "invalid color", "request_id": "{}" }}"#, request.request_id).to_owned()
+                    ))
+                    .is_base64_encoded(false)
+                    .build()
+            );
+        }
+
         apply_turn_on_exclusive_board(&mut state.board, state.player_turn, request.color);
         state.player_turn = 1 - state.player_turn;
+        state.winner_id = compute_winner_id(&state.board);
 
         let store_request = StoreRequest {
             room_id: request.room.clone(),
@@ -244,10 +281,11 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
         let mut state = game_record.room.state;
         let player = connections.get(state.player_turn as usize);
 
-        if player.is_some() && player.unwrap().is_ai {
+        if player.is_some() && player.unwrap().is_ai && state.winner_id == 0 {
             let next_color = select_color(state.clone());
             apply_turn_on_exclusive_board(&mut state.board, state.player_turn, next_color);
             state.player_turn = 1 - state.player_turn;
+            state.winner_id = compute_winner_id(&state.board);
 
             let store_request = StoreRequest {
                 room_id: request.room.clone(),

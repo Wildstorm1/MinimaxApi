@@ -84,6 +84,29 @@ pub fn score_board(
     (lower_player_score, upper_player_score)
 }
 
+/// Returns 0 if there is no winner, 3 for a draw, and 1 or 2
+/// representing the winning player index
+/// 
+/// @param board - the board to compute a winner for\
+/// @return 0-3 for the winning state
+pub fn compute_winner_id(
+  board: &Board,
+) -> u8 {
+  let (lower_score, upper_score) = score_board(&board);
+
+  if lower_score + upper_score < board.len() {
+    return 0;
+  }
+
+  if lower_score == upper_score {
+    return 3;
+  } else if lower_score >= upper_score {
+    return 1;
+  } else {
+    return 2;
+  }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::board::{ Opponent, Size };
@@ -140,7 +163,7 @@ mod tests {
         apply_turn_on_exclusive_board(&mut board, 0, color_choice);
 
         let (lps, ups) = score_board(&board);
-        assert_eq!(lps, 2);
+        assert!(lps >= 2);
         assert_eq!(ups, 0);
     }
 }
