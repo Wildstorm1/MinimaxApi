@@ -1,26 +1,127 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
-use rand::RngExt;
 use super::cell::{ Color, COLOR_BITS };
 use super::state::{ GameState };
+use super::algorithm::{ score_board, apply_color_to_current_player };
 
-/// Selects a color to play next for the given player
+/// Trait defines associated function which generates child states
+pub trait MoveGenerator<S, M> {
+    /// @param state - the state to return child states of
+    /// @return a list of moves and the state applying that move leads to
+    fn generate_moves(state: &S) -> Vec<(M, S)>;
+}
+
+pub struct FillerMoveGenerator {}
+
+impl MoveGenerator<GameState, Color> for FillerMoveGenerator {
+    fn generate_moves(state: &GameState) -> Vec<(Color, GameState)> {
+        let len = state.board.len();
+        let lower_color = state.board.get_cell_by_index(0) & COLOR_BITS;
+        let upper_color = state.board.get_cell_by_index(len - 1) & COLOR_BITS;
+        let mut color_list = vec![];
+
+        for color in 0..state.board.get_colors() {
+            if color != lower_color && color != upper_color {
+                let mut next_state = state.clone();
+                apply_color_to_current_player(&mut next_state, color);
+                color_list.push((color, next_state));
+            }
+        }
+
+        color_list
+    }
+}
+
+/// Trait defines associated function which evaluates the huristic score of the game
+pub trait ScoreGenerator<S> {
+    /// @param state - the state to return the huristic score of
+    /// @return the score of the game
+    fn score_state(state: &S) -> i16;
+}
+
+pub struct FillerScoreGenerator {}
+
+impl ScoreGenerator<GameState> for FillerScoreGenerator {
+    fn score_state(state: &GameState) -> i16 {
+        let (lower, upper) = score_board(&state.board);
+        (lower as i32 - upper as i32) as i16
+    }
+}
+
+/// Trait defines associated function which evaluates if a game state is terminal
+pub trait TerminalEvaluator<S> {
+    /// @param state - the state to evaluate termianl status for
+    /// @return true if the state is terminal, false otherwise
+    fn is_terminal(state: &S) -> bool;
+}
+
+pub struct FillerTerminalEvaluator {}
+
+impl TerminalEvaluator<GameState> for FillerTerminalEvaluator {
+    fn is_terminal(state: &GameState) -> bool {
+        state.winner_id != 0
+    }
+}
+
+/// Implements the minimax algorithm for general game state
 /// 
-/// @param state - the current state of the game
-/// @return the color to play next
-pub fn select_color(state: GameState) -> Color {
-    let len = state.board.len();
-    let lower_color = state.board.get_cell_by_index(0) & COLOR_BITS;
-    let upper_color = state.board.get_cell_by_index(len - 1) & COLOR_BITS;
-    let mut color_list = vec![];
+/// @param state - the state to get the best move of (for the current player)
+/// @param max_depth - the maximum depth to explore in state space
+pub fn minimax_ai_select_color<
+    S: std::fmt::Debug,
+    M: std::fmt::Debug,
+    T: TerminalEvaluator<S>,
+    E: ScoreGenerator<S>,
+    G: MoveGenerator<S, M>,
+>(
+    state: S,
+    max_depth: usize,
+) -> M {
+    let mut stack = vec![];
+    let mut results = vec![];
 
-    for color in 0..state.board.get_colors() {
-        if color != lower_color && color != upper_color {
-            color_list.push(color);
+    stack.push((state, None, 0, None));
+
+    while !stack.is_empty() {
+        let (cur_state, game_move, depth, num_children) = stack.pop().unwrap();
+
+        if T::is_terminal(&cur_state) || depth == max_depth {
+            results.push((game_move, E::score_state(&cur_state)));
+            continue;
+        }
+
+        if num_children.is_none() {
+            let children = G::generate_moves(&cur_state);
+
+            stack.push((cur_state, game_move, depth, Some(children.len())));
+
+            for (child_move, child_state) in children {
+                stack.push((child_state, Some(child_move), depth + 1, None));
+            }
+        } else {
+            let mut best_score = if depth % 2 == 0 { i16::MIN } else { i16::MAX };
+            let mut best_move = None;
+
+            for i in 0..num_children.unwrap() {
+                let (child_move, child_score) = results.pop().unwrap();
+
+                if depth % 2 == 0 && child_score >= best_score {
+                    best_score = child_score;
+                    best_move = child_move;
+                } else if depth % 2 == 1 && child_score <= best_score {
+                    best_score = child_score;
+                    best_move = child_move;
+                }
+            }
+
+            if stack.is_empty() {
+                results.push((best_move, best_score));
+            } else {
+                results.push((game_move, best_score));
+            }
         }
     }
 
-    let mut rng = rand::rng();
-    let random_color_index = rng.random_range(0..color_list.len());
-    color_list[random_color_index]
+    let (best_move, score) = results.pop().unwrap();
+    return best_move.unwrap();
 }

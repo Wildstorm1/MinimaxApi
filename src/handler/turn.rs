@@ -1,5 +1,6 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
+use std::time::Instant;
 use aws_lambda_events::apigw::{ ApiGatewayProxyResponse, ApiGatewayWebsocketProxyRequest };
 use aws_lambda_events::http::HeaderMap;
 use aws_lambda_events::encodings::{ Body };
@@ -8,8 +9,8 @@ use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use super::super::game::cell::{ COLOR_BITS };
 use super::super::game::state::{ Room };
-use super::super::game::ai::{ select_color };
-use super::super::game::algorithm::{ apply_turn_on_exclusive_board, compute_winner_id };
+use super::super::game::algorithm::{ apply_color_to_current_player };
+use super::super::game::ai::{ minimax_ai_select_color, FillerTerminalEvaluator, FillerScoreGenerator, FillerMoveGenerator };
 use super::super::api::apitrait::{ Api, SendRoomRequest };
 use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest, Record };
 use super::route::Route;
@@ -205,9 +206,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
             );
         }
 
-        apply_turn_on_exclusive_board(&mut state.board, state.player_turn, request.color);
-        state.player_turn = 1 - state.player_turn;
-        state.winner_id = compute_winner_id(&state.board);
+        apply_color_to_current_player(&mut state, request.color);
 
         let store_request = StoreRequest {
             room_id: request.room.clone(),
@@ -282,10 +281,19 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
         let player = connections.get(state.player_turn as usize);
 
         if player.is_some() && player.unwrap().is_ai && state.winner_id == 0 {
-            let next_color = select_color(state.clone());
-            apply_turn_on_exclusive_board(&mut state.board, state.player_turn, next_color);
-            state.player_turn = 1 - state.player_turn;
-            state.winner_id = compute_winner_id(&state.board);
+            let max_depth = std::env::var("MAX_DEPTH").unwrap().parse().unwrap();
+            let start_time = Instant::now();
+            let next_color = minimax_ai_select_color::<
+                _,
+                _,
+                FillerTerminalEvaluator,
+                FillerScoreGenerator,
+                FillerMoveGenerator
+            >(state.clone(), max_depth);
+            let duration = start_time.elapsed();
+            info!("Duration Depth {}: {}", max_depth, duration.as_millis());
+
+            apply_color_to_current_player(&mut state, next_color);
 
             let store_request = StoreRequest {
                 room_id: request.room.clone(),

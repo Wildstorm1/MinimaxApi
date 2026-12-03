@@ -1,8 +1,10 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
-use super::cell::{ PLAYER_SHIFT, PLAYER_BITS, COLOR_BITS };
+use rand::RngExt;
+use super::cell::{ Color, PLAYER_SHIFT, PLAYER_BITS, COLOR_BITS };
 use super::coordinate::{ Coordinate };
 use super::board::{ Board, GameType };
+use super::state::{ GameState };
 
 /// Applies a turn on an exclusive board
 /// 
@@ -15,7 +17,7 @@ use super::board::{ Board, GameType };
 pub fn apply_turn_on_exclusive_board(
     board: &mut Board,
     player: u8,
-    color: u8,
+    color: Color,
 ) {
     if player >= 2 {
         panic!("Invalid player code, must be < 2");
@@ -58,6 +60,21 @@ pub fn apply_turn_on_exclusive_board(
             board.set_cell_by_index(index, player_code | color);
         }
     }
+}
+
+/// Applies the color to the current player
+/// 
+/// @param game_state - the game state to apply a color to\
+/// @param color - the color to apply
+pub fn apply_color_to_current_player(
+    game_state: &mut GameState,
+    color: Color,
+) {
+    let current_player = game_state.player_turn;
+
+    apply_turn_on_exclusive_board(&mut game_state.board, current_player, color);
+    game_state.player_turn = 1 - current_player;
+    game_state.winner_id = compute_winner_id(&game_state.board);
 }
 
 /// Scores the given board for both players
@@ -105,6 +122,27 @@ pub fn compute_winner_id(
   } else {
     return 2;
   }
+}
+
+/// Selects a color to play next for the given player
+/// 
+/// @param state - the current state of the game\
+/// @return the color to play next
+pub fn select_random_color(state: GameState) -> Color {
+    let len = state.board.len();
+    let lower_color = state.board.get_cell_by_index(0) & COLOR_BITS;
+    let upper_color = state.board.get_cell_by_index(len - 1) & COLOR_BITS;
+    let mut color_list = vec![];
+
+    for color in 0..state.board.get_colors() {
+        if color != lower_color && color != upper_color {
+            color_list.push(color);
+        }
+    }
+
+    let mut rng = rand::rng();
+    let random_color_index = rng.random_range(0..color_list.len());
+    color_list[random_color_index]
 }
 
 #[cfg(test)]
