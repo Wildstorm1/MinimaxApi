@@ -67,6 +67,7 @@ impl TerminalEvaluator<GameState> for FillerTerminalEvaluator {
 /// 
 /// @param state - the state to get the best move of (for the current player)
 /// @param max_depth - the maximum depth to explore in state space
+/// @panics if max_depth is zero
 pub fn minimax_ai_select_color<
     S: std::fmt::Debug,
     M: std::fmt::Debug,
@@ -77,6 +78,10 @@ pub fn minimax_ai_select_color<
     state: S,
     max_depth: usize,
 ) -> M {
+    if max_depth == 0 {
+        panic!("Depth must be larger than zero");
+    }
+
     let mut stack = vec![];
     let mut results = vec![];
 
