@@ -106,24 +106,13 @@ pub fn minimax_ai_select_color<
         panic!("Depth must be larger than zero");
     }
 
-    let should_print = std::env::var("PRINT").unwrap().parse().unwrap();
-
     let mut stack = vec![];
     let mut results = vec![];
-    let mut itr = 0;
 
     stack.push((state, None, 0, None));
 
     while !stack.is_empty() {
         let (cur_state, game_move, depth, num_children) = stack.pop().unwrap();
-
-        if should_print {
-            println!("{} {} {:?} {:?}", itr, depth, game_move, num_children);
-            println!("{} {:?}", itr, cur_state);
-            println!("{} {:?}", itr, results);
-        }
-
-        itr += 1;
 
         if T::is_terminal(&cur_state) || depth == max_depth {
             results.push((game_move, E::score_state(&cur_state, depth, max_depth)));
@@ -159,6 +148,87 @@ pub fn minimax_ai_select_color<
                 results.push((best_move, best_score));
             } else {
                 results.push((game_move, best_score));
+            }
+        }
+    }
+
+    let (best_move, score) = results.pop().unwrap();
+    return best_move.unwrap();
+}
+
+/// Implements alpha beta pruning for minimax algorithm for general game state. Only works for
+/// the ai IE lower player is assumed to be the current player of state S
+/// 
+/// @param state - the state to get the best move of
+/// @param max_depth - the maximum depth to explore in state space
+/// @panics if max_depth is zero
+/// @requires it to be the lower player (ais) turn
+pub fn alpha_beta_ai_select_color<
+    S: std::fmt::Debug + Clone,
+    M: std::fmt::Debug + Copy,
+    T: TerminalEvaluator<S>,
+    E: ScoreGenerator<S>,
+    G: MoveGenerator<S, M>,
+>(
+    state: S,
+    max_depth: usize,
+) -> M {
+    if max_depth == 0 {
+        panic!("Depth must be larger than zero");
+    }
+
+    let mut stack = vec![];
+    let mut results = vec![];
+
+    stack.push((state, None, 0, None, i16::MIN, i16::MAX, i16::MIN, None));
+
+    while !stack.is_empty() {
+        let (cur_state, game_move, depth, mut moves_state, mut alpha, mut beta, mut best_score, mut best_move) = stack.pop().unwrap();
+
+        if T::is_terminal(&cur_state) || depth == max_depth {
+            results.push((game_move, E::score_state(&cur_state, depth, max_depth)));
+            continue;
+        }
+
+        if moves_state.is_none() {
+            let mut moves = G::generate_moves(&cur_state);
+
+            let init_best = if depth % 2 == 0 { i16::MIN } else { i16::MAX };
+            let child_move = moves[0];
+            let child_state = G::apply_move(&cur_state, child_move);
+
+            stack.push((cur_state, game_move, depth, Some((moves, 1)), alpha, beta, init_best, None));
+            stack.push((child_state, Some(child_move), depth + 1, None, alpha, beta, i16::MIN, None));
+        } else {
+            let (moves, idx) = moves_state.unwrap();
+            let (child_move, child_score) = results.pop().unwrap();
+
+            if depth % 2 == 0 {
+                if best_move.is_none() || child_score > best_score {
+                    best_score = child_score;
+                    best_move = child_move;
+                }
+                alpha = alpha.max(best_score);
+            } else {
+                if best_move.is_none() || child_score < best_score {
+                    best_score = child_score;
+                    best_move = child_move;
+                }
+                beta = beta.min(best_score);
+            }
+
+            if alpha < beta && idx < moves.len() {
+                let next_move = moves[idx];
+                let child_state = G::apply_move(&cur_state, next_move);
+
+                stack.push((cur_state, game_move, depth, Some((moves, idx + 1)), alpha, beta, best_score, best_move));
+                stack.push((child_state, Some(next_move), depth + 1, None, alpha, beta, i16::MIN, None));
+            } else {
+                if stack.is_empty() {
+                    results.push((best_move, best_score));
+                } else {
+                    results.push((game_move, best_score));
+                }
             }
         }
     }
