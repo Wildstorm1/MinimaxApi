@@ -35,15 +35,28 @@ impl MoveGenerator<GameState, Color> for FillerMoveGenerator {
 /// Trait defines associated function which evaluates the huristic score of the game
 pub trait ScoreGenerator<S> {
     /// @param state - the state to return the huristic score of
+    /// @param depth - the current depth of the state
+    /// @param max_depth - the cutoff depth not to go past
     /// @return the score of the game
-    fn score_state(state: &S) -> i16;
+    fn score_state(state: &S, depth: usize, max_depth: usize) -> i16;
 }
 
 pub struct FillerScoreGenerator {}
 
 impl ScoreGenerator<GameState> for FillerScoreGenerator {
-    fn score_state(state: &GameState) -> i16 {
+    fn score_state(state: &GameState, depth: usize, max_depth: usize) -> i16 {
+        // Good terminal state, prefering nearer wins
+        if state.winner_id == 1 {
+            return i16::MAX - (depth as i16);
+        }
+
         let (lower, upper) = score_board(&state.board);
+
+        // Bad terminal state - eg upper claimed more than half the board
+        if state.winner_id == 2 || upper > state.board.len() / 2 {
+            return i16::MIN + (lower as i16) + (max_depth - depth) as i16;
+        }
+
         (lower as i32 - upper as i32) as i16
     }
 }
@@ -63,11 +76,13 @@ impl TerminalEvaluator<GameState> for FillerTerminalEvaluator {
     }
 }
 
-/// Implements the minimax algorithm for general game state
+/// Implements the minimax algorithm for general game state. Only works for
+/// the ai IE lower player is assumed to be the current player of state S
 /// 
-/// @param state - the state to get the best move of (for the current player)
+/// @param state - the state to get the best move of
 /// @param max_depth - the maximum depth to explore in state space
 /// @panics if max_depth is zero
+/// @requires it to be the lower player (ais) turn
 pub fn minimax_ai_select_color<
     S: std::fmt::Debug,
     M: std::fmt::Debug,
@@ -82,16 +97,27 @@ pub fn minimax_ai_select_color<
         panic!("Depth must be larger than zero");
     }
 
+    let should_print = std::env::var("PRINT").unwrap().parse().unwrap();
+
     let mut stack = vec![];
     let mut results = vec![];
+    let mut itr = 0;
 
     stack.push((state, None, 0, None));
 
     while !stack.is_empty() {
         let (cur_state, game_move, depth, num_children) = stack.pop().unwrap();
 
+        if should_print {
+            println!("{} {} {:?} {:?}", itr, depth, game_move, num_children);
+            println!("{} {:?}", itr, cur_state);
+            println!("{} {:?}", itr, results);
+        }
+
+        itr += 1;
+
         if T::is_terminal(&cur_state) || depth == max_depth {
-            results.push((game_move, E::score_state(&cur_state)));
+            results.push((game_move, E::score_state(&cur_state, depth, max_depth)));
             continue;
         }
 
