@@ -6,15 +6,20 @@ use super::algorithm::{ score_board, apply_color_to_current_player };
 
 /// Trait defines associated function which generates child states
 pub trait MoveGenerator<S, M> {
-    /// @param state - the state to return child states of
-    /// @return a list of moves and the state applying that move leads to
-    fn generate_moves(state: &S) -> Vec<(M, S)>;
+    /// @param state - the state to return possible moves for
+    /// @return a list of moves
+    fn generate_moves(state: &S) -> Vec<M>;
+
+    /// @param state - the state to apply the next move to
+    /// @param next_move - the move to apply to the state
+    /// @return the state after the move is applied
+    fn apply_move(state: &S, next_move: M) -> S;
 }
 
 pub struct FillerMoveGenerator {}
 
 impl MoveGenerator<GameState, Color> for FillerMoveGenerator {
-    fn generate_moves(state: &GameState) -> Vec<(Color, GameState)> {
+    fn generate_moves(state: &GameState) -> Vec<Color> {
         let len = state.board.len();
         let lower_color = state.board.get_cell_by_index(0) & COLOR_BITS;
         let upper_color = state.board.get_cell_by_index(len - 1) & COLOR_BITS;
@@ -22,13 +27,17 @@ impl MoveGenerator<GameState, Color> for FillerMoveGenerator {
 
         for color in 0..state.board.get_colors() {
             if color != lower_color && color != upper_color {
-                let mut next_state = state.clone();
-                apply_color_to_current_player(&mut next_state, color);
-                color_list.push((color, next_state));
+                color_list.push(color);
             }
         }
 
         color_list
+    }
+
+    fn apply_move(state: &GameState, next_move: Color) -> GameState {
+        let mut next_state = state.clone();
+        apply_color_to_current_player(&mut next_state, next_move);
+        next_state
     }
 }
 
@@ -84,8 +93,8 @@ impl TerminalEvaluator<GameState> for FillerTerminalEvaluator {
 /// @panics if max_depth is zero
 /// @requires it to be the lower player (ais) turn
 pub fn minimax_ai_select_color<
-    S: std::fmt::Debug,
-    M: std::fmt::Debug,
+    S: std::fmt::Debug + Clone,
+    M: std::fmt::Debug + Copy,
     T: TerminalEvaluator<S>,
     E: ScoreGenerator<S>,
     G: MoveGenerator<S, M>,
@@ -124,16 +133,17 @@ pub fn minimax_ai_select_color<
         if num_children.is_none() {
             let children = G::generate_moves(&cur_state);
 
-            stack.push((cur_state, game_move, depth, Some(children.len())));
+            stack.push((cur_state.clone(), game_move, depth, Some(children.len())));
 
-            for (child_move, child_state) in children {
+            for child_move in children {
+                let child_state = G::apply_move(&cur_state, child_move);
                 stack.push((child_state, Some(child_move), depth + 1, None));
             }
         } else {
             let mut best_score = if depth % 2 == 0 { i16::MIN } else { i16::MAX };
             let mut best_move = None;
 
-            for i in 0..num_children.unwrap() {
+            for _i in 0..num_children.unwrap() {
                 let (child_move, child_score) = results.pop().unwrap();
 
                 if depth % 2 == 0 && child_score >= best_score {

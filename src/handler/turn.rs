@@ -291,7 +291,8 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
                 FillerMoveGenerator
             >(state.clone(), max_depth);
             let duration = start_time.elapsed();
-            info!("Duration Depth {}: {}", max_depth, duration.as_millis());
+            let end_time = Instant::now();
+            info!("ExtraClone Nanos Timing {}: {} - {:?} {:?}", max_depth, duration.as_nanos(), start_time, end_time);
 
             apply_color_to_current_player(&mut state, next_color);
 
