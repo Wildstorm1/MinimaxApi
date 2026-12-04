@@ -8,7 +8,7 @@ use super::generation::{ exclusive_square_painter, exclusive_hexagon_painter };
 use super::coordinate::Coordinate;
 use super::cell::Cell;
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, Hash, Eq, PartialEq)]
 pub struct Board {
     shape: GameType,
     colors: u8,

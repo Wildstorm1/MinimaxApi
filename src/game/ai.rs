@@ -1,5 +1,7 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
+use std::collections::HashMap;
+use std::hash::Hash;
 use super::cell::{ Color, COLOR_BITS };
 use super::state::{ GameState };
 use super::algorithm::{ score_board, apply_color_to_current_player };
@@ -93,8 +95,8 @@ impl TerminalEvaluator<GameState> for FillerTerminalEvaluator {
 /// @panics if max_depth is zero
 /// @requires it to be the lower player (ais) turn
 pub fn minimax_ai_select_color<
-    S: std::fmt::Debug + Clone,
-    M: std::fmt::Debug + Copy,
+    S: Clone,
+    M: Copy,
     T: TerminalEvaluator<S>,
     E: ScoreGenerator<S>,
     G: MoveGenerator<S, M>,
@@ -164,8 +166,8 @@ pub fn minimax_ai_select_color<
 /// @panics if max_depth is zero
 /// @requires it to be the lower player (ais) turn
 pub fn alpha_beta_ai_select_color<
-    S: std::fmt::Debug + Clone,
-    M: std::fmt::Debug + Copy,
+    S: Clone,
+    M: Copy,
     T: TerminalEvaluator<S>,
     E: ScoreGenerator<S>,
     G: MoveGenerator<S, M>,
@@ -224,6 +226,112 @@ pub fn alpha_beta_ai_select_color<
                 stack.push((cur_state, game_move, depth, Some((moves, idx + 1)), alpha, beta, best_score, best_move));
                 stack.push((child_state, Some(next_move), depth + 1, None, alpha, beta, i16::MIN, None));
             } else {
+                if stack.is_empty() {
+                    results.push((best_move, best_score));
+                } else {
+                    results.push((game_move, best_score));
+                }
+            }
+        }
+    }
+
+    let (best_move, score) = results.pop().unwrap();
+    return best_move.unwrap();
+}
+
+/// Implements alpha beta pruning with a transposition table for minimax algorithm
+/// for general game state. Only works for the ai IE lower player is assumed to be
+/// the current player of state S
+/// 
+/// @param state - the state to get the best move of
+/// @param max_depth - the maximum depth to explore in state space
+/// @panics if max_depth is zero
+/// @requires it to be the lower player (ais) turn
+pub fn transposition_ai_select_color<
+    S: Clone + Hash + Eq + PartialEq,
+    M: Copy,
+    T: TerminalEvaluator<S>,
+    E: ScoreGenerator<S>,
+    G: MoveGenerator<S, M>,
+>(
+    state: S,
+    max_depth: usize,
+) -> M {
+    if max_depth == 0 {
+        panic!("Depth must be larger than zero");
+    }
+
+    let mut state_cache = HashMap::new();
+    let mut stack = vec![];
+    let mut results = vec![];
+
+    stack.push((state, None, 0, None, i16::MIN, i16::MAX, i16::MIN, None));
+
+    while !stack.is_empty() {
+        let (cur_state, game_move, depth, moves_state, mut alpha, mut beta, mut best_score, mut best_move) = stack.pop().unwrap();
+
+        if moves_state.is_none() {
+            let key = (cur_state.clone(), depth);
+
+            if state_cache.contains_key(&key) {
+                let (entry_score, entry_move) = *state_cache.get(&key).unwrap();
+
+                if stack.is_empty() {
+                    results.push((entry_move, entry_score));
+                } else {
+                    results.push((game_move, entry_score));
+                }
+
+                continue;
+            }
+        }
+
+        if T::is_terminal(&cur_state) || depth == max_depth {
+            let score = E::score_state(&cur_state, depth, max_depth);
+            state_cache.insert((cur_state, depth), (score, None));
+            results.push((game_move, score));
+            continue;
+        }
+
+        if moves_state.is_none() {
+            let mut moves = G::generate_moves(&cur_state);
+            moves.reverse();
+
+            let init_best = if depth % 2 == 0 { i16::MIN } else { i16::MAX };
+            let child_move = moves[0];
+            let child_state = G::apply_move(&cur_state, child_move);
+
+            stack.push((cur_state, game_move, depth, Some((moves, 1)), alpha, beta, init_best, None));
+            stack.push((child_state, Some(child_move), depth + 1, None, alpha, beta, i16::MIN, None));
+        } else {
+            let (moves, idx) = moves_state.unwrap();
+            let (child_move, child_score) = results.pop().unwrap();
+
+            if depth % 2 == 0 {
+                if best_move.is_none() || child_score > best_score {
+                    best_score = child_score;
+                    best_move = child_move;
+                }
+                alpha = alpha.max(best_score);
+            } else {
+                if best_move.is_none() || child_score < best_score {
+                    best_score = child_score;
+                    best_move = child_move;
+                }
+                beta = beta.min(best_score);
+            }
+
+            if alpha < beta && idx < moves.len() {
+                let next_move = moves[idx];
+                let child_state = G::apply_move(&cur_state, next_move);
+
+                stack.push((cur_state, game_move, depth, Some((moves, idx + 1)), alpha, beta, best_score, best_move));
+                stack.push((child_state, Some(next_move), depth + 1, None, alpha, beta, i16::MIN, None));
+            } else {
+                if alpha < beta {
+                    state_cache.insert((cur_state, depth), (best_score, best_move));
+                }
+
                 if stack.is_empty() {
                     results.push((best_move, best_score));
                 } else {

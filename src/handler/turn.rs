@@ -10,7 +10,7 @@ use serde::Deserialize;
 use super::super::game::cell::{ COLOR_BITS };
 use super::super::game::state::{ Room };
 use super::super::game::algorithm::{ apply_color_to_current_player };
-use super::super::game::ai::{ alpha_beta_ai_select_color, FillerTerminalEvaluator, FillerScoreGenerator, FillerMoveGenerator };
+use super::super::game::ai::{ transposition_ai_select_color, FillerTerminalEvaluator, FillerScoreGenerator, FillerMoveGenerator };
 use super::super::api::apitrait::{ Api, SendRoomRequest };
 use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest, Record };
 use super::route::Route;
@@ -283,7 +283,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
         if player.is_some() && player.unwrap().is_ai && state.winner_id == 0 {
             let max_depth = std::env::var("MAX_DEPTH").unwrap().parse().unwrap();
             let start_time = Instant::now();
-            let next_color = alpha_beta_ai_select_color::<
+            let next_color = transposition_ai_select_color::<
                 _,
                 _,
                 FillerTerminalEvaluator,
@@ -292,7 +292,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
             >(state.clone(), max_depth);
             let duration = start_time.elapsed();
             let end_time = Instant::now();
-            info!("LazyAlphaBeta2 Nanos Timing {}: {} - {:?} {:?}", max_depth, duration.as_nanos(), start_time, end_time);
+            info!("CacheAlphaBeta2 Nanos Timing {}: {} - {:?} {:?}", max_depth, duration.as_nanos(), start_time, end_time);
 
             apply_color_to_current_player(&mut state, next_color);
 
