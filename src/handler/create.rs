@@ -10,7 +10,6 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 use serde::Deserialize;
 use uuid::Uuid;
-use super::super::game::cell::PLAYER_SHIFT;
 use super::super::database::dbtrait::{ Database, StoreRequest, Record };
 use super::super::game::state::{ GameState, Player, Room };
 use super::super::game::board::{ GameType, Opponent, Size, Board };
@@ -169,9 +168,7 @@ impl <'a, D: Database + Sync> Route for CreateRoute<'a, D> {
                 connection_id: None,
             });
 
-            let mut start_cell = board.get_cell_by_index(0);
-            start_cell = start_cell | (1 << PLAYER_SHIFT) as u8;
-            board.set_cell_by_index(0, start_cell);
+            board.set_player_by_index(0, 1);
             start_player_index = 1;
         }
 

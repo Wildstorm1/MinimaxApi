@@ -1,9 +1,8 @@
 /* Copyright (C) 2026 Charles Nitschke montyn09@gmail.com All Rights Reserved */
 
 use rand::RngExt;
-use super::cell::{ Color, PLAYER_SHIFT, PLAYER_BITS, COLOR_BITS };
 use super::coordinate::{ Coordinate };
-use super::board::{ Board, GameType };
+use super::board::{ Board, Color, GameType };
 use super::state::{ GameState };
 
 /// Applies a turn on an exclusive board
@@ -27,13 +26,15 @@ pub fn apply_turn_on_exclusive_board(
         panic!("Invalid color code");
     }
 
-    let player_code = (player + 1) << PLAYER_SHIFT;
+    let player_code = player + 1;
 
     for index in 0..board.len() {
-        let cell = board.get_cell_by_index(index);
+        let player_at_i = board.get_player_by_index(index);
+        let color_at_i = board.get_color_by_index(index);
 
-        if cell & PLAYER_BITS == player_code {
-            board.set_cell_by_index(index, player_code | color);
+        if player_at_i == player_code {
+            board.set_player_by_index(index, player_code);
+            board.set_color_by_index(index, color);
             continue;
         }
 
@@ -48,16 +49,17 @@ pub fn apply_turn_on_exclusive_board(
 
         let is_neighboring_territory = neighbors.iter().any(|neighbor_coord| {
             if neighbor_coord.x() < board.get_columns() && neighbor_coord.y() < board.get_rows() {
-                let neighbor_cell = board.get_cell_by_coordinate(*neighbor_coord);
+                let neighbor_player = board.get_player_by_coordinate(*neighbor_coord);
 
-                (neighbor_cell & PLAYER_BITS) == player_code
+                neighbor_player == player_code
             } else {
                 false
             }
         });
 
-        if is_neighboring_territory && (cell & COLOR_BITS) == color && (cell & PLAYER_BITS) == 0 {
-            board.set_cell_by_index(index, player_code | color);
+        if is_neighboring_territory && color_at_i == color && player_at_i == 0 {
+            board.set_player_by_index(index, player_code);
+            board.set_color_by_index(index, color);
         }
     }
 }
@@ -88,8 +90,7 @@ pub fn score_board(
     let mut upper_player_score = 0;
 
     for index in 0..board.len() {
-        let cell = board.get_cell_by_index(index);
-        let player = (cell & PLAYER_BITS) >> PLAYER_SHIFT;
+        let player = board.get_player_by_index(index);
 
         if player == 1 {
             lower_player_score += 1;
@@ -130,8 +131,8 @@ pub fn compute_winner_id(
 /// @return the color to play next
 pub fn select_random_color(state: GameState) -> Color {
     let len = state.board.len();
-    let lower_color = state.board.get_cell_by_index(0) & COLOR_BITS;
-    let upper_color = state.board.get_cell_by_index(len - 1) & COLOR_BITS;
+    let lower_color = state.board.get_color_by_index(0);
+    let upper_color = state.board.get_color_by_index(len - 1);
     let mut color_list = vec![];
 
     for color in 0..state.board.get_colors() {
@@ -158,13 +159,12 @@ mod tests {
             .size(Size::Small)
             .build();
 
-        let start_cell = board.get_cell_by_index(0) | (1 << PLAYER_SHIFT);
-        board.set_cell_by_index(0, start_cell);
-        let color_choice = board.get_cell_by_index(1) & COLOR_BITS;
+        board.set_player_by_index(0, 1);
+        let color_choice = board.get_color_by_index(1);
 
         apply_turn_on_exclusive_board(&mut board, 0, color_choice);
 
-        let new_starting_cell_color = board.get_cell_by_index(0) & COLOR_BITS;
+        let new_starting_cell_color = board.get_color_by_index(0);
         assert_eq!(color_choice, new_starting_cell_color);
     }
 
@@ -176,13 +176,12 @@ mod tests {
             .size(Size::Small)
             .build();
 
-        let start_cell = board.get_cell_by_index(0) | (1 << PLAYER_SHIFT);
-        board.set_cell_by_index(0, start_cell);
-        let color_choice = board.get_cell_by_index(1) & COLOR_BITS;
+        board.set_player_by_index(0, 1);
+        let color_choice = board.get_color_by_index(1);
 
         apply_turn_on_exclusive_board(&mut board, 0, color_choice);
 
-        let new_neighbor_player = board.get_cell_by_index(1) >> PLAYER_SHIFT;
+        let new_neighbor_player = board.get_player_by_index(1);
         assert_eq!(new_neighbor_player, 1);
     }
 
@@ -194,9 +193,8 @@ mod tests {
             .size(Size::Small)
             .build();
 
-        let start_cell = board.get_cell_by_index(0) | (1 << PLAYER_SHIFT);
-        board.set_cell_by_index(0, start_cell);
-        let color_choice = board.get_cell_by_index(1) & COLOR_BITS;
+        board.set_player_by_index(0, 1);
+        let color_choice = board.get_color_by_index(1);
 
         apply_turn_on_exclusive_board(&mut board, 0, color_choice);
 

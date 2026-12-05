@@ -7,7 +7,6 @@ use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
 use uuid::Uuid;
-use super::super::game::cell::PLAYER_SHIFT;
 use super::super::game::state::{ Player };
 use super::super::api::apitrait::{ Api, SendRoomRequest };
 use super::super::database::dbtrait::{ Database, GetRequest, StoreRequest };
@@ -132,13 +131,9 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for JoinRoute<'a, D, A> {
         let board_cells = game_record.room.state.board.len();
 
         if player_index == 0 {
-            let mut start_cell = game_record.room.state.board.get_cell_by_index(0);
-            start_cell = start_cell | ((player_index + 1) << PLAYER_SHIFT) as u8;
-            game_record.room.state.board.set_cell_by_index(0, start_cell);
+            game_record.room.state.board.set_player_by_index(0, (player_index + 1) as u8);
         } else if player_index == 1 {
-            let mut start_cell = game_record.room.state.board.get_cell_by_index(board_cells - 1);
-            start_cell = start_cell | ((player_index + 1) << PLAYER_SHIFT) as u8;
-            game_record.room.state.board.set_cell_by_index(board_cells - 1, start_cell);
+            game_record.room.state.board.set_player_by_index(board_cells - 1, (player_index + 1) as u8);
         }
 
         let store_request = StoreRequest {

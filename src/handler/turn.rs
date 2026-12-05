@@ -7,7 +7,6 @@ use aws_lambda_events::encodings::{ Body };
 use lambda_runtime::tracing::{ error, info };
 use lambda_runtime::{ Error, LambdaEvent };
 use serde::Deserialize;
-use super::super::game::cell::{ COLOR_BITS };
 use super::super::game::state::{ Room };
 use super::super::game::algorithm::{ apply_color_to_current_player };
 use super::super::game::ai::{ transposition_ai_select_color, FillerTerminalEvaluator, FillerScoreGenerator, FillerMoveGenerator };
@@ -188,8 +187,8 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
         }
 
         if
-            request.color == state.board.get_cell_by_index(0) & COLOR_BITS ||
-            request.color == state.board.get_cell_by_index(state.board.len() - 1) & COLOR_BITS
+            request.color == state.board.get_color_by_index(0) ||
+            request.color == state.board.get_color_by_index(state.board.len() - 1)
         {
             error!("Given color is currently not selectable");
 

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::hash::Hash;
-use super::cell::{ Color, COLOR_BITS };
+use super::board::{ Color };
 use super::state::{ GameState };
 use super::algorithm::{ score_board, apply_color_to_current_player };
 
@@ -23,8 +23,8 @@ pub struct FillerMoveGenerator {}
 impl MoveGenerator<GameState, Color> for FillerMoveGenerator {
     fn generate_moves(state: &GameState) -> Vec<Color> {
         let len = state.board.len();
-        let lower_color = state.board.get_cell_by_index(0) & COLOR_BITS;
-        let upper_color = state.board.get_cell_by_index(len - 1) & COLOR_BITS;
+        let lower_color = state.board.get_color_by_index(0);
+        let upper_color = state.board.get_color_by_index(len - 1);
         let mut color_list = vec![];
 
         for color in 0..state.board.get_colors() {
