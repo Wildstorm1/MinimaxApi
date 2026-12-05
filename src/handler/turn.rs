@@ -291,7 +291,7 @@ impl <'a, D: Database + Sync, A: Api + Sync> Route for TurnRoute<'a, D, A> {
             >(state.clone(), max_depth);
             let duration = start_time.elapsed();
             let end_time = Instant::now();
-            info!("CacheAlphaBeta2 Nanos Timing {}: {} - {:?} {:?}", max_depth, duration.as_nanos(), start_time, end_time);
+            info!("Bitpacking2 Nanos Timing {}: {} - {:?} {:?}", max_depth, duration.as_nanos(), start_time, end_time);
 
             apply_color_to_current_player(&mut state, next_color);
 
