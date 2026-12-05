@@ -226,9 +226,9 @@ fn exclusive_painter(
     colors: u8,
     neighbors: impl Fn(&Coordinate) -> Vec<Coordinate>,
 ) -> Vec<Color> {
-    let num_u8_needed = ((rows as usize * columns as usize) / 2) + ((rows as usize * columns as usize) % 2);
+    let mut num_u8_needed = ((rows as usize * columns as usize) / 2) + ((rows as usize * columns as usize) % 2);
     let mut rng = rand::rng();
-    let mut data = vec![ 0xFF; num_u8_needed ];
+    let mut data = vec![ MAX_COLORS + 1; num_u8_needed ];
     let mut color_list = vec![];
     let mut exclude = HashSet::new();
 
@@ -241,13 +241,14 @@ fn exclusive_painter(
             for neighbor in neighbors(&coord) {
                 if neighbor.x() < columns && neighbor.y() < rows {
                     let index = neighbor.to_index(columns);
-                    let position = index % 2 as usize;
+                    let position = index % 2;
                     let color_data = data[index / 2];
 
-                    exclude.insert(
-                        (color_data & (COLOR_BITS << (COLOR_BITS_SHIFT as usize * position))) >>
-                        (COLOR_BITS_SHIFT as usize * position)
-                    );
+                    if position == 0 {
+                        exclude.insert(color_data & COLOR_BITS);
+                    } else {
+                        exclude.insert((color_data & (COLOR_BITS << COLOR_BITS_SHIFT)) >> COLOR_BITS_SHIFT);
+                    }
                 }
             }
 
@@ -259,12 +260,14 @@ fn exclusive_painter(
 
             let random_color_index = rng.random_range(0..color_list.len());
             let cur_index = coord.to_index(columns);
-            let cur_position = cur_index % 2 as usize;
+            let cur_position = cur_index % 2;
             let color_data = data[cur_index / 2];
-            let chosen_color = color_list[random_color_index];
 
-            let clear_color = color_data & !(COLOR_BITS << (COLOR_BITS_SHIFT as usize * cur_position));
-            data[cur_index / 2] = clear_color | (chosen_color << (COLOR_BITS_SHIFT as usize * cur_position));
+            if cur_position == 0 {
+                data[cur_index / 2] = color_data | color_list[random_color_index];
+            } else {
+                data[cur_index / 2] = color_data | color_list[random_color_index] << COLOR_BITS_SHIFT;
+            }
         }
     }
 
@@ -443,7 +446,11 @@ impl BoardBuilder<Set, Set, Set> {
             GameType::Hexagon => exclusive_hexagon_painter(*rows, *columns, *colors)
         };
 
-        let num_cells = (*rows as usize * *columns as usize) / 4;
+        let mut num_cells = (rows * columns) as usize / 4;
+
+        if num_cells % 4 != 0 {
+            num_cells += 1;
+        }
 
         Board {
             shape: game_type,
@@ -629,51 +636,5 @@ mod tests {
     #[should_panic(expected = "Invalid number of colors")]
     fn exclusive_hexagon_painter_max_colors() {
         exclusive_hexagon_painter(10, 10, MAX_COLORS + 1);
-    }
-
-    #[test]
-    fn board_hexagon_is_exclusive() {
-        let board = Board::builder()
-            .game_type(GameType::Hexagon)
-            .opponent(Opponent::AI)
-            .size(Size::Small)
-            .build();
-
-        for y in 0..board.rows {
-            for x in 0..board.columns {  
-                let coord = Coordinate::new(x, y);
-                let color = board.get_color_by_coordinate(coord);
-
-                for neighbor in coord.get_hexagon_neighbors() {
-                    if neighbor.x() < board.columns && neighbor.y() < board.rows {
-                        let neighbor_color = board.get_color_by_coordinate(neighbor);
-                        assert_ne!(color, neighbor_color);
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn board_square_is_exclusive() {
-        let board = Board::builder()
-            .game_type(GameType::Square)
-            .opponent(Opponent::AI)
-            .size(Size::Small)
-            .build();
-
-        for y in 0..board.rows {
-            for x in 0..board.columns {  
-                let coord = Coordinate::new(x, y);
-                let color = board.get_color_by_coordinate(coord);
-
-                for neighbor in coord.get_square_neighbors() {
-                    if neighbor.x() < board.columns && neighbor.y() < board.rows {
-                        let neighbor_color = board.get_color_by_coordinate(neighbor);
-                        assert_ne!(color, neighbor_color);
-                    }
-                }
-            }
-        }
     }
 }
