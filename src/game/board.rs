@@ -14,16 +14,10 @@ pub type Player = u8;
 pub type Color = u8;
 
 /// Mask for bits which encode the color
-pub const COLOR_BITS: u8 = 0b00001111;
-
-/// Bits to shift the mask to access packed data
-pub const COLOR_BITS_SHIFT: u8 = 4;
+pub const COLOR_BITS: u8 = 0b00111111;
 
 /// Mask for bits which encode the current player
-pub const PLAYER_BITS: u8 = 0b00000011;
-
-/// Bits to shift the maxk to access packed data
-pub const PLAYER_BITS_SHIFT: u8 = 2;
+pub const PLAYER_BITS: u8 = 0b11000000;
 
 /// The maximum number of colors possible
 pub const MAX_COLORS: u8 = COLOR_BITS;
@@ -40,15 +34,14 @@ pub struct Board {
     colors: u8,
     rows: u8,
     columns: u8,
-    data: Vec<Color>,
-    players: Vec<Player>,
+    data: Vec<u8>,
 }
 
 impl Board {
     /// @return the number of cells in the board
     #[inline]
     pub fn len(&self) -> u16 {
-        self.rows as u16 * self.columns as u16
+        self.data.len() as u16
     }
 
     /// @return the number of colors in the board
@@ -82,15 +75,12 @@ impl Board {
     /// @panics if i is outside the size of the board
     #[inline]
     pub fn set_player_by_index(&mut self, i: u16, value: Player) {
-        if i as usize >= self.len() as usize {
+        if i as usize >= self.data.len() {
             panic!("index out of range of board");
         }
 
-        let real_index = (i / 4) as usize;
-        let position = (i % 4) as usize;
-
-        let clear_player = self.players[real_index] & !(PLAYER_BITS << (PLAYER_BITS_SHIFT as usize * position));
-        self.players[real_index] = clear_player | (value << (PLAYER_BITS_SHIFT as usize * position));
+        let clear_player = self.data[i as usize] & !PLAYER_BITS;
+        self.data[i as usize] = clear_player | (value << 6);
     }
 
     /// Sets the color of the cell at index i to value
@@ -100,15 +90,12 @@ impl Board {
     /// @panics if i is outside the size of the board
     #[inline]
     pub fn set_color_by_index(&mut self, i: u16, value: Color) {
-        if i as usize >= self.len() as usize {
+        if i as usize >= self.data.len() {
             panic!("index out of range of board");
         }
 
-        let real_index = (i / 2) as usize;
-        let position = (i % 2) as usize;
-
-        let clear_color = self.data[real_index] & !(COLOR_BITS << (COLOR_BITS_SHIFT as usize * position));
-        self.data[real_index] = clear_color | (value << (COLOR_BITS_SHIFT as usize * position));
+        let clear_color = self.data[i as usize] & !COLOR_BITS;
+        self.data[i as usize] = clear_color | value;
     }
 
     /// Sets the player at the given coordinate
@@ -120,11 +107,12 @@ impl Board {
     pub fn set_player_by_coordinate(&mut self, coord: Coordinate, value: Player) {
         let i = coord.to_index(self.columns);
 
-        if i >= self.len() as usize {
+        if i >= self.data.len() {
             panic!("coordinate out of range of board");
         }
 
-        self.set_player_by_index(i as u16, value)
+        let clear_player = self.data[i as usize] & !PLAYER_BITS;
+        self.data[i as usize] = clear_player | (value << 6);
     }
 
     /// Sets the color at the given coordinate
@@ -136,11 +124,12 @@ impl Board {
     pub fn set_color_by_coordinate(&mut self, coord: Coordinate, value: Color) {
         let i = coord.to_index(self.columns);
 
-        if i >= self.len() as usize {
+        if i >= self.data.len() {
             panic!("coordinate out of range of board");
         }
 
-        self.set_color_by_index(i as u16, value)
+        let clear_color = self.data[i as usize] & !COLOR_BITS;
+        self.data[i as usize] = clear_color | value;
     }
 
     /// Gets the player at index i
@@ -149,15 +138,11 @@ impl Board {
     /// @panics if i is outside the size of the board
     #[inline]
     pub fn get_player_by_index(&self, i: u16) -> Player {
-        if i as usize >= self.len() as usize {
+        if i as usize >= self.data.len() {
             panic!("index out of range of board");
         }
 
-        let real_index = (i / 4) as usize;
-        let position = (i % 4) as usize;
-
-        let player_data = self.players[real_index] & (PLAYER_BITS << (PLAYER_BITS_SHIFT as usize * position));
-        player_data >> (PLAYER_BITS_SHIFT as usize * position)
+        (self.data[i as usize] & PLAYER_BITS) >> 6
     }
 
     /// Gets the color  at index i
@@ -166,15 +151,11 @@ impl Board {
     /// @panics if i is outside the size of the board
     #[inline]
     pub fn get_color_by_index(&self, i: u16) -> Color {
-        if i as usize >= self.len() as usize {
+        if i as usize >= self.data.len() {
             panic!("index out of range of board");
         }
 
-        let real_index = (i / 2) as usize;
-        let position = (i % 2) as usize;
-
-        let color_data = self.data[real_index] & (COLOR_BITS << (COLOR_BITS_SHIFT as usize * position));
-        color_data >> (COLOR_BITS_SHIFT as usize * position)
+        self.data[i as usize] & COLOR_BITS
     }
 
     /// Gets the player at the given coordinate
@@ -185,11 +166,11 @@ impl Board {
     pub fn get_player_by_coordinate(&self, coord: Coordinate) -> Player {
         let i = coord.to_index(self.columns);
 
-        if i >= self.len() as usize {
+        if i >= self.data.len() {
             panic!("coordinate out of range of board");
         }
 
-        self.get_player_by_index(i as u16)
+        (self.data[i as usize] & PLAYER_BITS) >> 6
     }
  
     /// Gets the color at the given coordinate
@@ -200,11 +181,11 @@ impl Board {
     pub fn get_color_by_coordinate(&self, coord: Coordinate) -> Color {
         let i = coord.to_index(self.columns);
 
-        if i >= self.len() as usize {
+        if i >= self.data.len() {
             panic!("coordinate out of range of board");
         }
 
-        self.get_color_by_index(i as u16)
+        self.data[i as usize] & COLOR_BITS
     }
 
     /// @return a new board builder
@@ -226,29 +207,20 @@ fn exclusive_painter(
     colors: u8,
     neighbors: impl Fn(&Coordinate) -> Vec<Coordinate>,
 ) -> Vec<Color> {
-    let mut num_u8_needed = ((rows as usize * columns as usize) / 2) + ((rows as usize * columns as usize) % 2);
     let mut rng = rand::rng();
-    let mut data = vec![ MAX_COLORS + 1; num_u8_needed ];
+    let mut data = vec![ MAX_COLORS + 1; rows as usize * columns as usize ];
     let mut color_list = vec![];
     let mut exclude = HashSet::new();
 
-    for y in 0..rows {
-        for x in 0..columns {  
+    for x in 0..columns {
+        for y in 0..rows {
             let coord = Coordinate::new(x, y);
             exclude.clear();
             color_list.clear();
 
             for neighbor in neighbors(&coord) {
                 if neighbor.x() < columns && neighbor.y() < rows {
-                    let index = neighbor.to_index(columns);
-                    let position = index % 2;
-                    let color_data = data[index / 2];
-
-                    if position == 0 {
-                        exclude.insert(color_data & COLOR_BITS);
-                    } else {
-                        exclude.insert((color_data & (COLOR_BITS << COLOR_BITS_SHIFT)) >> COLOR_BITS_SHIFT);
-                    }
+                    exclude.insert(data[neighbor.to_index(columns)]);
                 }
             }
 
@@ -259,15 +231,7 @@ fn exclusive_painter(
             }
 
             let random_color_index = rng.random_range(0..color_list.len());
-            let cur_index = coord.to_index(columns);
-            let cur_position = cur_index % 2;
-            let color_data = data[cur_index / 2];
-
-            if cur_position == 0 {
-                data[cur_index / 2] = color_data | color_list[random_color_index];
-            } else {
-                data[cur_index / 2] = color_data | color_list[random_color_index] << COLOR_BITS_SHIFT;
-            }
+            data[coord.to_index(columns)] = color_list[random_color_index];
         }
     }
 
@@ -446,19 +410,12 @@ impl BoardBuilder<Set, Set, Set> {
             GameType::Hexagon => exclusive_hexagon_painter(*rows, *columns, *colors)
         };
 
-        let mut num_cells = (rows * columns) as usize / 4;
-
-        if num_cells % 4 != 0 {
-            num_cells += 1;
-        }
-
         Board {
             shape: game_type,
             colors: *colors,
             columns: *columns,
             rows: *rows,
-            data: data,
-            players: vec![0; num_cells],
+            data: data
         }
     }
 }
@@ -615,6 +572,41 @@ mod tests {
     }
 
     #[test]
+    fn exclusive_square_painter_expected_length() {
+        let data = exclusive_square_painter(1, 1, MIN_EXCLUSIVE_SQUARE_BOARD_COLORS);
+        assert_eq!(data.len(), 1);
+
+        let data = exclusive_square_painter(2, 2, MIN_EXCLUSIVE_SQUARE_BOARD_COLORS);
+        assert_eq!(data.len(), 4);
+
+        let data = exclusive_square_painter(3, 3, MIN_EXCLUSIVE_SQUARE_BOARD_COLORS);
+        assert_eq!(data.len(), 9);
+    }
+
+    #[test]
+    fn exclusive_square_painter_is_exclusive() {
+        let rows = 25;
+        let columns = 25;
+        let data = exclusive_square_painter(rows, columns, MIN_EXCLUSIVE_SQUARE_BOARD_COLORS);
+
+        for x in 0..rows {
+            for y in 0..columns {
+                let coord = Coordinate::new(x, y);
+                let cell_color = data[coord.to_index(columns)];
+
+                for neighbor in coord.get_square_neighbors() {
+                    if neighbor.x() >= rows || neighbor.y() >= columns {
+                        continue;
+                    }
+
+                    let neighbor_color = data[neighbor.to_index(columns)];
+                    assert_ne!(cell_color, neighbor_color);
+                }
+            }
+        }
+    }
+
+    #[test]
     #[should_panic(expected = "Invalid board size")]
     fn exclusive_hexagon_painter_zero_rows() {
         exclusive_hexagon_painter(0, 10, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
@@ -636,5 +628,40 @@ mod tests {
     #[should_panic(expected = "Invalid number of colors")]
     fn exclusive_hexagon_painter_max_colors() {
         exclusive_hexagon_painter(10, 10, MAX_COLORS + 1);
+    }
+
+    #[test]
+    fn exclusive_hexagon_painter_expected_length() {
+        let data = exclusive_hexagon_painter(1, 1, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
+        assert_eq!(data.len(), 1);
+
+        let data = exclusive_hexagon_painter(2, 2, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
+        assert_eq!(data.len(), 4);
+
+        let data = exclusive_hexagon_painter(3, 3, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
+        assert_eq!(data.len(), 9);
+    }
+
+    #[test]
+    fn exclusive_hexagon_painter_is_exclusive() {
+        let rows = 25;
+        let columns = 25;
+        let data = exclusive_hexagon_painter(rows, columns, MIN_EXCLUSIVE_HEXAGON_BOARD_COLORS);
+
+        for x in 0..rows {
+            for y in 0..columns {
+                let coord = Coordinate::new(x, y);
+                let cell_color = data[coord.to_index(columns)];
+
+                for neighbor in coord.get_hexagon_neighbors() {
+                    if neighbor.x() >= rows || neighbor.y() >= columns {
+                        continue;
+                    }
+
+                    let neighbor_color = data[neighbor.to_index(columns)];
+                    assert_ne!(cell_color, neighbor_color);
+                }
+            }
+        }
     }
 }
